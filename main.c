@@ -27,7 +27,7 @@ void loadRecords()
     if(fp != NULL)
     {
         while(l < 100 &&
-              fscanf(fp, "%d|%49[^|]|%49[^|]|%49[^|]|%19[^|]|%49[^\n]\n",
+              fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Owner: %49[^\n]\n",
               &lost[l].id,
               lost[l].name,
               lost[l].category,
@@ -47,7 +47,7 @@ void loadRecords()
     if(fp != NULL)
     {
         while(f < 100 &&
-              fscanf(fp, "%d|%49[^|]|%49[^|]|%49[^|]|%19[^|]|%49[^\n]\n",
+              fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Finder: %49[^\n]\n",
               &found[f].id,
               found[f].name,
               found[f].category,
@@ -101,7 +101,7 @@ void reportLost()
         return;
     }
 
-    fprintf(fp, "%d|%s|%s|%s|%s|%s\n",
+    fprintf(fp, "ID: %d\nName: %s\nCategory: %s\nLocation: %s\nDate: %s\nOwner: %s\n\n",
             lost[l].id,
             lost[l].name,
             lost[l].category,
@@ -156,7 +156,7 @@ void reportFound()
         return;
     }
 
-    fprintf(fp, "%d|%s|%s|%s|%s|%s\n",
+    fprintf(fp, "ID: %d\nName: %s\nCategory: %s\nLocation: %s\nDate: %s\nFinder: %s\n\n",
             found[f].id,
             found[f].name,
             found[f].category,
