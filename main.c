@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <string.h>
 
@@ -15,65 +16,174 @@ struct item lost[100], found[100];
 
 int l = 0, f = 0;
 
+// Function to load saved records from files
+void loadRecords()
+{
+    FILE *fp;
+
+    // Load lost items
+    fp = fopen("lost.txt", "r");
+
+    if(fp != NULL)
+    {
+        while(l < 100 &&
+              fscanf(fp, "%d %49s %49s %49s %19s %49s",
+              &lost[l].id,
+              lost[l].name,
+              lost[l].category,
+              lost[l].location,
+              lost[l].date,
+              lost[l].person) == 6)
+        {
+            l++;
+        }
+
+        fclose(fp);
+    }
+
+    // Load found items
+    fp = fopen("found.txt", "r");
+
+    if(fp != NULL)
+    {
+        while(f < 100 &&
+              fscanf(fp, "%d %49s %49s %49s %19s %49s",
+              &found[f].id,
+              found[f].name,
+              found[f].category,
+              found[f].location,
+              found[f].date,
+              found[f].person) == 6)
+        {
+            f++;
+        }
+
+        fclose(fp);
+    }
+}
+
+// Function to report lost item
 void reportLost()
 {
+    FILE *fp;
+
     printf("\n===== REPORT LOST ITEM =====\n");
+
+    if(l >= 100)
+    {
+        printf("Lost item storage is full!\n");
+        return;
+    }
 
     printf("Enter item ID: ");
     scanf("%d", &lost[l].id);
 
     printf("Enter item name: ");
-    scanf("%s", lost[l].name);
+    scanf("%49s", lost[l].name);
 
     printf("Enter category: ");
-    scanf("%s", lost[l].category);
+    scanf("%49s", lost[l].category);
 
     printf("Enter location: ");
-    scanf("%s", lost[l].location);
+    scanf("%49s", lost[l].location);
 
     printf("Enter date: ");
-    scanf("%s", lost[l].date);
+    scanf("%19s", lost[l].date);
 
     printf("Enter owner name: ");
-    scanf("%s", lost[l].person);
+    scanf("%49s", lost[l].person);
+
+    fp = fopen("lost.txt", "a");
+
+    if(fp == NULL)
+    {
+        printf("File could not be opened!\n");
+        return;
+    }
+
+    fprintf(fp, "%d %s %s %s %s %s\n",
+            lost[l].id,
+            lost[l].name,
+            lost[l].category,
+            lost[l].location,
+            lost[l].date,
+            lost[l].person);
+
+    fclose(fp);
 
     l++;
 
-    printf("Lost item reported successfully!\n");
+    printf("\nLost item reported successfully!\n");
+    printf("Record saved in lost.txt\n");
 }
 
+// Function to report found item
 void reportFound()
 {
+    FILE *fp;
+
     printf("\n===== REPORT FOUND ITEM =====\n");
+
+    if(f >= 100)
+    {
+        printf("Found item storage is full!\n");
+        return;
+    }
 
     printf("Enter item ID: ");
     scanf("%d", &found[f].id);
 
     printf("Enter item name: ");
-    scanf("%s", found[f].name);
+    scanf("%49s", found[f].name);
 
     printf("Enter category: ");
-    scanf("%s", found[f].category);
+    scanf("%49s", found[f].category);
 
     printf("Enter location: ");
-    scanf("%s", found[f].location);
+    scanf("%49s", found[f].location);
 
     printf("Enter date: ");
-    scanf("%s", found[f].date);
+    scanf("%19s", found[f].date);
 
     printf("Enter finder name: ");
-    scanf("%s", found[f].person);
+    scanf("%49s", found[f].person);
+
+    fp = fopen("found.txt", "a");
+
+    if(fp == NULL)
+    {
+        printf("File could not be opened!\n");
+        return;
+    }
+
+    fprintf(fp, "%d %s %s %s %s %s\n",
+            found[f].id,
+            found[f].name,
+            found[f].category,
+            found[f].location,
+            found[f].date,
+            found[f].person);
+
+    fclose(fp);
 
     f++;
 
-    printf("Found item reported successfully!\n");
+    printf("\nFound item reported successfully!\n");
+    printf("Record saved in found.txt\n");
 }
 
+// Function to view lost items
 void viewLost()
 {
     int i;
 
     printf("\n===== ALL LOST ITEMS =====\n");
+
+    if(l == 0)
+    {
+        printf("No lost item records available.\n");
+        return;
+    }
 
     for(i = 0; i < l; i++)
     {
@@ -84,16 +194,20 @@ void viewLost()
         printf("\nDate: %s", lost[i].date);
         printf("\nOwner: %s\n", lost[i].person);
     }
-
-    if(l == 0)
-        printf("No records available.\n");
 }
 
+// Function to view found items
 void viewFound()
 {
     int i;
 
     printf("\n===== ALL FOUND ITEMS =====\n");
+
+    if(f == 0)
+    {
+        printf("No found item records available.\n");
+        return;
+    }
 
     for(i = 0; i < f; i++)
     {
@@ -104,18 +218,19 @@ void viewFound()
         printf("\nDate: %s", found[i].date);
         printf("\nFinder: %s\n", found[i].person);
     }
-
-    if(f == 0)
-        printf("No records available.\n");
 }
 
+// Function to search items
 void searchItem()
 {
     int id, choice, i, flag = 0;
     char name[50];
 
-    printf("\n1. Search by ID\n");
+    printf("\n===== SEARCH ITEM =====\n");
+
+    printf("1. Search by ID\n");
     printf("2. Search by name\n");
+
     printf("Enter choice: ");
     scanf("%d", &choice);
 
@@ -124,22 +239,34 @@ void searchItem()
         printf("Enter item ID: ");
         scanf("%d", &id);
 
+        // Search in lost items
         for(i = 0; i < l; i++)
         {
             if(lost[i].id == id)
             {
                 printf("\nItem found in lost items!\n");
                 printf("Name: %s\n", lost[i].name);
+                printf("Category: %s\n", lost[i].category);
+                printf("Location: %s\n", lost[i].location);
+                printf("Date: %s\n", lost[i].date);
+                printf("Owner: %s\n", lost[i].person);
+
                 flag = 1;
             }
         }
 
+        // Search in found items
         for(i = 0; i < f; i++)
         {
             if(found[i].id == id)
             {
                 printf("\nItem found in found items!\n");
                 printf("Name: %s\n", found[i].name);
+                printf("Category: %s\n", found[i].category);
+                printf("Location: %s\n", found[i].location);
+                printf("Date: %s\n", found[i].date);
+                printf("Finder: %s\n", found[i].person);
+
                 flag = 1;
             }
         }
@@ -147,36 +274,67 @@ void searchItem()
     else if(choice == 2)
     {
         printf("Enter item name: ");
-        scanf("%s", name);
+        scanf("%49s", name);
 
+        // Search in lost items
         for(i = 0; i < l; i++)
         {
             if(strcmp(lost[i].name, name) == 0)
             {
                 printf("\nItem found in lost items!\n");
                 printf("ID: %d\n", lost[i].id);
+                printf("Category: %s\n", lost[i].category);
+                printf("Location: %s\n", lost[i].location);
+                printf("Date: %s\n", lost[i].date);
+                printf("Owner: %s\n", lost[i].person);
+
                 flag = 1;
             }
         }
 
+        // Search in found items
         for(i = 0; i < f; i++)
         {
             if(strcmp(found[i].name, name) == 0)
             {
                 printf("\nItem found in found items!\n");
                 printf("ID: %d\n", found[i].id);
+                printf("Category: %s\n", found[i].category);
+                printf("Location: %s\n", found[i].location);
+                printf("Date: %s\n", found[i].date);
+                printf("Finder: %s\n", found[i].person);
+
                 flag = 1;
             }
         }
     }
+    else
+    {
+        printf("Invalid search choice!\n");
+        return;
+    }
 
     if(flag == 0)
-        printf("Item not found!\n");
+    {
+        printf("\nItem not found!\n");
+    }
 }
 
+// Main function
 int main()
 {
     int choice;
+
+    // Load previously saved records
+    loadRecords();
+
+    printf("\n====================================\n");
+    printf("     LOST AND FOUND MANAGEMENT\n");
+    printf("====================================\n");
+
+    printf("Previous records loaded successfully!\n");
+    printf("Lost Items: %d\n", l);
+    printf("Found Items: %d\n", f);
 
     do
     {
@@ -191,7 +349,7 @@ int main()
         printf("5. Search Item\n");
         printf("6. Exit\n");
 
-        printf("Enter your choice: ");
+        printf("\nEnter your choice: ");
         scanf("%d", &choice);
 
         switch(choice)
@@ -217,11 +375,12 @@ int main()
                 break;
 
             case 6:
-                printf("Thank you for using our system!\n");
+                printf("\nThank you for using our system!\n");
+                printf("All records are saved successfully.\n");
                 break;
 
             default:
-                printf("Invalid choice!\n");
+                printf("\nInvalid choice! Please try again.\n");
         }
 
     } while(choice != 6);
