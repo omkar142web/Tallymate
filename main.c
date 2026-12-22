@@ -27,7 +27,7 @@ void loadRecords()
     if(fp != NULL)
     {
         while(l < 100 &&
-              fscanf(fp, "%d %49s %49s %49s %19s %49s",
+              fscanf(fp, "%d|%49[^|]|%49[^|]|%49[^|]|%19[^|]|%49[^\n]\n",
               &lost[l].id,
               lost[l].name,
               lost[l].category,
@@ -47,7 +47,7 @@ void loadRecords()
     if(fp != NULL)
     {
         while(f < 100 &&
-              fscanf(fp, "%d %49s %49s %49s %19s %49s",
+              fscanf(fp, "%d|%49[^|]|%49[^|]|%49[^|]|%19[^|]|%49[^\n]\n",
               &found[f].id,
               found[f].name,
               found[f].category,
@@ -79,19 +79,19 @@ void reportLost()
     scanf("%d", &lost[l].id);
 
     printf("Enter item name: ");
-    scanf("%49s", lost[l].name);
+    scanf(" %49[^\n]", lost[l].name);
 
     printf("Enter category: ");
-    scanf("%49s", lost[l].category);
+    scanf(" %49[^\n]", lost[l].category);
 
     printf("Enter location: ");
-    scanf("%49s", lost[l].location);
+    scanf(" %49[^\n]", lost[l].location);
 
     printf("Enter date: ");
-    scanf("%19s", lost[l].date);
+    scanf(" %19[^\n]", lost[l].date);
 
     printf("Enter owner name: ");
-    scanf("%49s", lost[l].person);
+    scanf(" %49[^\n]", lost[l].person);
 
     fp = fopen("lost.txt", "a");
 
@@ -101,7 +101,7 @@ void reportLost()
         return;
     }
 
-    fprintf(fp, "%d %s %s %s %s %s\n",
+    fprintf(fp, "%d|%s|%s|%s|%s|%s\n",
             lost[l].id,
             lost[l].name,
             lost[l].category,
@@ -134,19 +134,19 @@ void reportFound()
     scanf("%d", &found[f].id);
 
     printf("Enter item name: ");
-    scanf("%49s", found[f].name);
+    scanf(" %49[^\n]", found[f].name);
 
     printf("Enter category: ");
-    scanf("%49s", found[f].category);
+    scanf(" %49[^\n]", found[f].category);
 
     printf("Enter location: ");
-    scanf("%49s", found[f].location);
+    scanf(" %49[^\n]", found[f].location);
 
     printf("Enter date: ");
-    scanf("%19s", found[f].date);
+    scanf(" %19[^\n]", found[f].date);
 
     printf("Enter finder name: ");
-    scanf("%49s", found[f].person);
+    scanf(" %49[^\n]", found[f].person);
 
     fp = fopen("found.txt", "a");
 
@@ -156,7 +156,7 @@ void reportFound()
         return;
     }
 
-    fprintf(fp, "%d %s %s %s %s %s\n",
+    fprintf(fp, "%d|%s|%s|%s|%s|%s\n",
             found[f].id,
             found[f].name,
             found[f].category,
@@ -274,7 +274,7 @@ void searchItem()
     else if(choice == 2)
     {
         printf("Enter item name: ");
-        scanf("%49s", name);
+        scanf(" %49[^\n]", name);
 
         // Search in lost items
         for(i = 0; i < l; i++)
