@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+// Stores details of a single lost or found item
 struct item
 {
     int id;
@@ -9,14 +10,16 @@ struct item
     char category[50];
     char location[50];
     char date[20];
-    char person[50];
+    char person[50]; // Owner name for lost items, finder name for found items
 };
 
+// Arrays holding all records in memory
 struct item lost[100], found[100];
 
+// Current number of lost and found records
 int l = 0, f = 0;
 
-// Function to take string input
+// Function to take string input (reads one line including spaces)
 void inputString(char str[], int size)
 {
     fgets(str, size, stdin);
@@ -32,6 +35,7 @@ void loadRecords()
 
     if(fp != NULL)
     {
+        // Read records until the file ends or the array is full
         while(l < 100 &&
             fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Owner: %49[^\n]\n",
             &lost[l].id,
@@ -52,6 +56,7 @@ void loadRecords()
 
     if(fp != NULL)
     {
+        // Read records until the file ends or the array is full
         while(f < 100 &&
             fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Finder: %49[^\n]\n",
             &found[f].id,
@@ -75,12 +80,14 @@ void reportLost()
 
     printf("\n===== REPORT LOST ITEM =====\n");
 
+    // Stop if there is no space for another record
     if(l >= 100)
     {
         printf("Lost item storage is full!\n");
         return;
     }
 
+    // Read item details into the next free slot
     printf("Enter item ID: ");
     scanf("%d", &lost[l].id);
     getchar(); // Consumes the leftover '\n' character
@@ -100,6 +107,7 @@ void reportLost()
     printf("Enter owner name: ");
     inputString(lost[l].person, 50);
 
+    // Append the new record to lost.txt
     fp = fopen("lost.txt", "a");
 
     if(fp == NULL)
@@ -118,6 +126,7 @@ void reportLost()
 
     fclose(fp);
 
+    // Count the newly added record
     l++;
 
     printf("\nLost item reported successfully!\n");
@@ -131,12 +140,14 @@ void reportFound()
 
     printf("\n===== REPORT FOUND ITEM =====\n");
 
+    // Stop if there is no space for another record
     if(f >= 100)
     {
         printf("Found item storage is full!\n");
         return;
     }
 
+    // Read item details into the next free slot
     printf("Enter item ID: ");
     scanf("%d", &found[f].id);
     getchar(); // Consumes the leftover '\n' character
@@ -156,6 +167,7 @@ void reportFound()
     printf("Enter finder name: ");
     inputString(found[f].person, 50);
 
+    // Append the new record to found.txt
     fp = fopen("found.txt", "a");
 
     if(fp == NULL)
@@ -174,6 +186,7 @@ void reportFound()
 
     fclose(fp);
 
+    // Count the newly added record
     f++;
 
     printf("\nFound item reported successfully!\n");
@@ -187,12 +200,14 @@ void viewLost()
 
     printf("\n===== ALL LOST ITEMS =====\n");
 
+    // Nothing to show yet
     if(l == 0)
     {
         printf("No lost item records available.\n");
         return;
     }
 
+    // Print every stored lost item
     for(i = 0; i < l; i++)
     {
         printf("\nID: %d", lost[i].id);
@@ -211,12 +226,14 @@ void viewFound()
 
     printf("\n===== ALL FOUND ITEMS =====\n");
 
+    // Nothing to show yet
     if(f == 0)
     {
         printf("No found item records available.\n");
         return;
     }
 
+    // Print every stored found item
     for(i = 0; i < f; i++)
     {
         printf("\nID: %d", found[i].id);
@@ -231,7 +248,7 @@ void viewFound()
 // Function to search items
 void searchItem()
 {
-    int id, choice, i, flag = 0;
+    int id, choice, i, flag = 0; // flag becomes 1 when any match is found
     char name[50];
 
     printf("\n===== SEARCH ITEM =====\n");
@@ -243,6 +260,7 @@ void searchItem()
     scanf("%d", &choice);
     getchar(); // Consumes the leftover '\n' character
 
+    // Search by matching item ID
     if(choice == 1)
     {
         printf("Enter item ID: ");
@@ -281,6 +299,7 @@ void searchItem()
             }
         }
     }
+    // Search by matching item name
     else if(choice == 2)
     {
         printf("Enter item name: ");
@@ -324,6 +343,7 @@ void searchItem()
         return;
     }
 
+    // No matching record was found in either list
     if(flag == 0)
     {
         printf("\nItem not found!\n");
@@ -346,6 +366,7 @@ int main()
     printf("Lost Items: %d\n", l);
     printf("Found Items: %d\n", f);
 
+    // Keep showing the menu until the user chooses Exit
     do
     {
         printf("\n================================\n");
@@ -363,6 +384,7 @@ int main()
         scanf("%d", &choice);
         getchar(); // Consumes the leftover '\n' character
 
+        // Run the action selected by the user
         switch(choice)
         {
             case 1:
