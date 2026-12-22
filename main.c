@@ -16,6 +16,12 @@ struct item lost[100], found[100];
 
 int l = 0, f = 0;
 
+// Function to take string input
+void inputString(char str[], int size)
+{
+    fgets(str, size, stdin);
+}
+
 // Function to load saved records from files
 void loadRecords()
 {
@@ -27,13 +33,13 @@ void loadRecords()
     if(fp != NULL)
     {
         while(l < 100 &&
-              fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Owner: %49[^\n]\n",
-              &lost[l].id,
-              lost[l].name,
-              lost[l].category,
-              lost[l].location,
-              lost[l].date,
-              lost[l].person) == 6)
+            fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Owner: %49[^\n]\n",
+            &lost[l].id,
+            lost[l].name,
+            lost[l].category,
+            lost[l].location,
+            lost[l].date,
+            lost[l].person) == 6)
         {
             l++;
         }
@@ -47,13 +53,13 @@ void loadRecords()
     if(fp != NULL)
     {
         while(f < 100 &&
-              fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Finder: %49[^\n]\n",
-              &found[f].id,
-              found[f].name,
-              found[f].category,
-              found[f].location,
-              found[f].date,
-              found[f].person) == 6)
+            fscanf(fp, "ID: %d Name: %49[^\n] Category: %49[^\n] Location: %49[^\n] Date: %19[^\n] Finder: %49[^\n]\n",
+            &found[f].id,
+            found[f].name,
+            found[f].category,
+            found[f].location,
+            found[f].date,
+            found[f].person) == 6)
         {
             f++;
         }
@@ -77,21 +83,22 @@ void reportLost()
 
     printf("Enter item ID: ");
     scanf("%d", &lost[l].id);
+    getchar(); // Consumes the leftover '\n' character
 
     printf("Enter item name: ");
-    scanf(" %49[^\n]", lost[l].name);
+    inputString(lost[l].name, 50);
 
     printf("Enter category: ");
-    scanf(" %49[^\n]", lost[l].category);
+    inputString(lost[l].category, 50);
 
     printf("Enter location: ");
-    scanf(" %49[^\n]", lost[l].location);
+    inputString(lost[l].location, 50);
 
     printf("Enter date: ");
-    scanf(" %19[^\n]", lost[l].date);
+    inputString(lost[l].date, 20);
 
     printf("Enter owner name: ");
-    scanf(" %49[^\n]", lost[l].person);
+    inputString(lost[l].person, 50);
 
     fp = fopen("lost.txt", "a");
 
@@ -101,7 +108,7 @@ void reportLost()
         return;
     }
 
-    fprintf(fp, "ID: %d\nName: %s\nCategory: %s\nLocation: %s\nDate: %s\nOwner: %s\n\n",
+    fprintf(fp, "ID: %d\nName: %sCategory: %sLocation: %sDate: %sOwner: %s\n",
             lost[l].id,
             lost[l].name,
             lost[l].category,
@@ -132,21 +139,22 @@ void reportFound()
 
     printf("Enter item ID: ");
     scanf("%d", &found[f].id);
+    getchar(); // Consumes the leftover '\n' character
 
     printf("Enter item name: ");
-    scanf(" %49[^\n]", found[f].name);
+    inputString(found[f].name, 50);
 
     printf("Enter category: ");
-    scanf(" %49[^\n]", found[f].category);
+    inputString(found[f].category, 50);
 
     printf("Enter location: ");
-    scanf(" %49[^\n]", found[f].location);
+    inputString(found[f].location, 50);
 
     printf("Enter date: ");
-    scanf(" %19[^\n]", found[f].date);
+    inputString(found[f].date, 20);
 
     printf("Enter finder name: ");
-    scanf(" %49[^\n]", found[f].person);
+    inputString(found[f].person, 50);
 
     fp = fopen("found.txt", "a");
 
@@ -156,7 +164,7 @@ void reportFound()
         return;
     }
 
-    fprintf(fp, "ID: %d\nName: %s\nCategory: %s\nLocation: %s\nDate: %s\nFinder: %s\n\n",
+    fprintf(fp, "ID: %d\nName: %sCategory: %sLocation: %sDate: %sFinder: %s\n",
             found[f].id,
             found[f].name,
             found[f].category,
@@ -189,10 +197,10 @@ void viewLost()
     {
         printf("\nID: %d", lost[i].id);
         printf("\nName: %s", lost[i].name);
-        printf("\nCategory: %s", lost[i].category);
-        printf("\nLocation: %s", lost[i].location);
-        printf("\nDate: %s", lost[i].date);
-        printf("\nOwner: %s\n", lost[i].person);
+        printf("Category: %s", lost[i].category);
+        printf("Location: %s", lost[i].location);
+        printf("Date: %s", lost[i].date);
+        printf("Owner: %s", lost[i].person);
     }
 }
 
@@ -213,10 +221,10 @@ void viewFound()
     {
         printf("\nID: %d", found[i].id);
         printf("\nName: %s", found[i].name);
-        printf("\nCategory: %s", found[i].category);
-        printf("\nLocation: %s", found[i].location);
-        printf("\nDate: %s", found[i].date);
-        printf("\nFinder: %s\n", found[i].person);
+        printf("Category: %s", found[i].category);
+        printf("Location: %s", found[i].location);
+        printf("Date: %s", found[i].date);
+        printf("Finder: %s", found[i].person);
     }
 }
 
@@ -233,11 +241,13 @@ void searchItem()
 
     printf("Enter choice: ");
     scanf("%d", &choice);
+    getchar(); // Consumes the leftover '\n' character
 
     if(choice == 1)
     {
         printf("Enter item ID: ");
         scanf("%d", &id);
+        getchar(); // Consumes the leftover '\n' character
 
         // Search in lost items
         for(i = 0; i < l; i++)
@@ -245,11 +255,11 @@ void searchItem()
             if(lost[i].id == id)
             {
                 printf("\nItem found in lost items!\n");
-                printf("Name: %s\n", lost[i].name);
-                printf("Category: %s\n", lost[i].category);
-                printf("Location: %s\n", lost[i].location);
-                printf("Date: %s\n", lost[i].date);
-                printf("Owner: %s\n", lost[i].person);
+                printf("Name: %s", lost[i].name);
+                printf("Category: %s", lost[i].category);
+                printf("Location: %s", lost[i].location);
+                printf("Date: %s", lost[i].date);
+                printf("Owner: %s", lost[i].person);
 
                 flag = 1;
             }
@@ -261,11 +271,11 @@ void searchItem()
             if(found[i].id == id)
             {
                 printf("\nItem found in found items!\n");
-                printf("Name: %s\n", found[i].name);
-                printf("Category: %s\n", found[i].category);
-                printf("Location: %s\n", found[i].location);
-                printf("Date: %s\n", found[i].date);
-                printf("Finder: %s\n", found[i].person);
+                printf("Name: %s", found[i].name);
+                printf("Category: %s", found[i].category);
+                printf("Location: %s", found[i].location);
+                printf("Date: %s", found[i].date);
+                printf("Finder: %s", found[i].person);
 
                 flag = 1;
             }
@@ -274,7 +284,7 @@ void searchItem()
     else if(choice == 2)
     {
         printf("Enter item name: ");
-        scanf(" %49[^\n]", name);
+        inputString(name, 50);
 
         // Search in lost items
         for(i = 0; i < l; i++)
@@ -283,10 +293,10 @@ void searchItem()
             {
                 printf("\nItem found in lost items!\n");
                 printf("ID: %d\n", lost[i].id);
-                printf("Category: %s\n", lost[i].category);
-                printf("Location: %s\n", lost[i].location);
-                printf("Date: %s\n", lost[i].date);
-                printf("Owner: %s\n", lost[i].person);
+                printf("Category: %s", lost[i].category);
+                printf("Location: %s", lost[i].location);
+                printf("Date: %s", lost[i].date);
+                printf("Owner: %s", lost[i].person);
 
                 flag = 1;
             }
@@ -299,10 +309,10 @@ void searchItem()
             {
                 printf("\nItem found in found items!\n");
                 printf("ID: %d\n", found[i].id);
-                printf("Category: %s\n", found[i].category);
-                printf("Location: %s\n", found[i].location);
-                printf("Date: %s\n", found[i].date);
-                printf("Finder: %s\n", found[i].person);
+                printf("Category: %s", found[i].category);
+                printf("Location: %s", found[i].location);
+                printf("Date: %s", found[i].date);
+                printf("Finder: %s", found[i].person);
 
                 flag = 1;
             }
@@ -351,6 +361,7 @@ int main()
 
         printf("\nEnter your choice: ");
         scanf("%d", &choice);
+        getchar(); // Consumes the leftover '\n' character
 
         switch(choice)
         {
