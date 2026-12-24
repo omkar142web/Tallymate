@@ -59,6 +59,12 @@
     .small-actions { display: flex; justify-content: flex-end; gap: 6px; }
     .small-actions button { font-size: 12px; padding: 5px 9px; }
     .empty { color: var(--muted); padding: 16px 0; }
+    dialog {
+      width: min(520px, 92%); max-height: 80vh; overflow: auto;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, .6); }
     @media (max-width: 600px) {
       .wrap { margin: 22px auto; }
       .panel { padding: 16px; }
@@ -178,6 +184,8 @@
       </section>
     </section>
   </main>
+
+  <dialog id="personModal"></dialog>
 
   <script>
     // Supabase project configuration (publishable/anon key is intended for browser use).
@@ -380,6 +388,9 @@
     function clearPeople() {
       personTxns = [];
       selectedPersonKey = null;
+      const modal = $("personModal");
+      if (modal.open) modal.close();
+      modal.replaceChildren();
       $("personNames").replaceChildren();
       $("personList").replaceChildren();
       $("personForm").reset();
@@ -451,16 +462,19 @@
       balance.className = "expense-date";
       balance.textContent = group ? balanceText(group.balance) : "";
       info.append(name, balance);
-      const back = document.createElement("button");
-      back.type = "button";
-      back.className = "secondary";
-      back.textContent = "Back";
-      back.addEventListener("click", () => {
-        selectedPersonKey = null;
-        renderPeople();
-      });
-      head.append(info, back);
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "secondary";
+      close.textContent = "Close";
+      close.addEventListener("click", () => $("personModal").close());
+      head.append(info, close);
       fragment.appendChild(head);
+
+      const status = document.createElement("p");
+      status.id = "personModalStatus";
+      status.className = "status";
+      status.setAttribute("role", "status");
+      fragment.appendChild(status);
 
       txns.forEach((txn) => {
         const row = document.createElement("div");
@@ -492,7 +506,9 @@
         fragment.appendChild(row);
       });
 
-      $("personList").replaceChildren(fragment);
+      const modal = $("personModal");
+      modal.replaceChildren(fragment);
+      if (!modal.open) modal.showModal();
     }
 
     function renderPeople() {
@@ -508,38 +524,41 @@
 
       if (!groups.length) {
         renderPersonMessage("No people yet. Add a transaction above.");
-        return;
-      }
-      if (selectedPersonKey && groups.some((group) => group.key === selectedPersonKey)) {
-        renderPersonDetail(selectedPersonKey);
-        return;
-      }
-      selectedPersonKey = null;
-
-      const fragment = document.createDocumentFragment();
-      groups.forEach((group) => {
-        const row = document.createElement("div");
-        row.className = "expense";
-        const left = document.createElement("div");
-        const nameBtn = document.createElement("button");
-        nameBtn.type = "button";
-        nameBtn.className = "secondary";
-        nameBtn.textContent = group.name;
-        nameBtn.addEventListener("click", () => {
-          selectedPersonKey = group.key;
-          renderPeople();
+      } else {
+        const fragment = document.createDocumentFragment();
+        groups.forEach((group) => {
+          const row = document.createElement("div");
+          row.className = "expense";
+          const left = document.createElement("div");
+          const nameBtn = document.createElement("button");
+          nameBtn.type = "button";
+          nameBtn.className = "secondary";
+          nameBtn.textContent = group.name;
+          nameBtn.addEventListener("click", () => {
+            selectedPersonKey = group.key;
+            renderPeople();
+          });
+          left.appendChild(nameBtn);
+          const right = document.createElement("div");
+          right.className = "expense-right";
+          const balance = document.createElement("div");
+          balance.className = "amount";
+          balance.textContent = balanceText(group.balance);
+          right.appendChild(balance);
+          row.append(left, right);
+          fragment.appendChild(row);
         });
-        left.appendChild(nameBtn);
-        const right = document.createElement("div");
-        right.className = "expense-right";
-        const balance = document.createElement("div");
-        balance.className = "amount";
-        balance.textContent = balanceText(group.balance);
-        right.appendChild(balance);
-        row.append(left, right);
-        fragment.appendChild(row);
-      });
-      $("personList").replaceChildren(fragment);
+        $("personList").replaceChildren(fragment);
+      }
+
+      if (selectedPersonKey) {
+        if (groups.some((group) => group.key === selectedPersonKey)) {
+          renderPersonDetail(selectedPersonKey);
+        } else {
+          selectedPersonKey = null;
+          $("personModal").close();
+        }
+      }
     }
 
     async function loadPeople() {
@@ -560,12 +579,25 @@
     async function deletePersonTxn(id) {
       if (!confirm("Delete this transaction?")) return;
       const { error } = await db.from("person_txns").delete().eq("id", id).eq("user_id", currentUser.id);
-      if (error) setStatus("peopleStatus", error.message, true);
+      if (error) setStatus("personModalStatus", error.message, true);
       else {
         setStatus("peopleStatus", "Transaction deleted.");
         await loadPeople();
       }
     }
+
+    $("personModal").addEventListener("close", () => {
+      selectedPersonKey = null;
+    });
+
+    $("personModal").addEventListener("click", (event) => {
+      const modal = $("personModal");
+      if (event.target !== modal) return;
+      const rect = modal.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) modal.close();
+    });
 
     $("personForm").addEventListener("submit", async (event) => {
       event.preventDefault();
