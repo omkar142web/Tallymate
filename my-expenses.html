@@ -67,6 +67,7 @@
     .expense { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 14px 0; border-bottom: 1px solid var(--border); }
     .expense:last-child { border-bottom: 0; }
     .expense-title { font-weight: 650; overflow-wrap: anywhere; }
+    .expense-note { color: var(--text); font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; }
     .expense-date { color: var(--muted); font-size: 12px; margin-top: 3px; }
     .expense-right { text-align: right; flex-shrink: 0; }
     .amount { font-weight: 700; margin-bottom: 7px; }
@@ -656,11 +657,19 @@
         const title = document.createElement("div");
         title.className = "expense-title";
         title.textContent = PERSON_TYPE_LABELS[txn.type] || txn.type;
+        left.append(title);
+        const noteText = txn.note ? String(txn.note).trim() : "";
+        if (noteText) {
+          const note = document.createElement("div");
+          note.className = "expense-note";
+          note.textContent = txn.note;
+          left.append(note);
+        }
         const date = document.createElement("div");
         date.className = "expense-date";
         const dateText = new Date(txn.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-        date.textContent = txn.note ? `${dateText} · ${txn.note}` : dateText;
-        left.append(title, date);
+        date.textContent = dateText;
+        left.append(date);
 
         const right = document.createElement("div");
         right.className = "expense-right";
