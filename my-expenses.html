@@ -218,8 +218,7 @@
         .select("id, title, amount, date")
         .eq("user_id", currentUser.id)
         .order("date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(100);
+        .order("created_at", { ascending: false });
       if (error) {
         $("expenseList").innerHTML = '<div class="empty">Could not load expenses.</div>';
         setStatus("appStatus", error.message, true);
@@ -312,8 +311,9 @@
         setStatus("appStatus", result.error.message, true);
         return;
       }
+      const wasEditing = Boolean(editingId);
       resetForm();
-      setStatus("appStatus", editingId ? "Expense updated." : "Expense added.");
+      setStatus("appStatus", wasEditing ? "Expense updated." : "Expense added.");
       await loadExpenses();
     });
 
