@@ -531,6 +531,11 @@
       hidePersonSuggest();
       if (!groups.length) return;
 
+      if (query) {
+        const exactIndex = groups.findIndex((group) => group.name.toLowerCase() === query);
+        personSuggestIndex = exactIndex >= 0 ? exactIndex : 0;
+      }
+
       const fragment = document.createDocumentFragment();
       groups.forEach((group) => {
         const item = document.createElement("div");
@@ -557,6 +562,7 @@
 
       const list = $("personSuggest");
       list.replaceChildren(fragment);
+      updatePersonSuggestHighlight();
       list.classList.remove("hidden");
     }
 
