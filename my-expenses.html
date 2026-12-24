@@ -283,6 +283,14 @@
     }
 
     $("loginBtn").addEventListener("click", () => authAction("login"));
+    ["email", "password"].forEach((id) => {
+      $(id).addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+        event.preventDefault();
+        if (id === "email" && !$("password").value) return $("password").focus();
+        authAction("login");
+      });
+    });
     $("signupBtn").addEventListener("click", () => authAction("signup"));
     $("logoutBtn").addEventListener("click", async () => {
       const { error } = await db.auth.signOut();
