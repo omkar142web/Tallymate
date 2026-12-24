@@ -177,6 +177,7 @@
           </div>
           <div class="actions">
             <button id="personSaveBtn" type="submit">Add transaction</button>
+            <button id="personCancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
           </div>
         </form>
         <p id="peopleStatus" class="status" role="status"></p>
@@ -199,6 +200,8 @@
     let editingId = null;
     let personTxns = [];
     let selectedPersonKey = null;
+    let editingPersonId = null;
+    let editingPersonKey = null;
     const PERSON_PAGE_SIZE = 1000;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
 
@@ -385,6 +388,15 @@
       return String(name || "").trim().toLowerCase();
     }
 
+    function resetPersonForm() {
+      $("personForm").reset();
+      $("personDate").value = new Date().toLocaleDateString("en-CA");
+      editingPersonId = null;
+      editingPersonKey = null;
+      $("personSaveBtn").textContent = "Add transaction";
+      $("personCancelEditBtn").classList.add("hidden");
+    }
+
     function clearPeople() {
       personTxns = [];
       selectedPersonKey = null;
@@ -393,8 +405,7 @@
       modal.replaceChildren();
       $("personNames").replaceChildren();
       $("personList").replaceChildren();
-      $("personForm").reset();
-      $("personDate").value = new Date().toLocaleDateString("en-CA");
+      resetPersonForm();
       setStatus("peopleStatus", "");
     }
 
@@ -496,11 +507,15 @@
         amount.textContent = formatMoney(txn.amount);
         const actions = document.createElement("div");
         actions.className = "small-actions";
+        const edit = document.createElement("button");
+        edit.className = "secondary";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => startPersonEdit(txn));
         const del = document.createElement("button");
         del.className = "danger";
         del.textContent = "Delete";
         del.addEventListener("click", () => deletePersonTxn(txn.id));
-        actions.appendChild(del);
+        actions.append(edit, del);
         right.append(amount, actions);
         row.append(left, right);
         fragment.appendChild(row);
@@ -573,14 +588,46 @@
         return;
       }
       personTxns = data || [];
+      if (editingPersonId !== null && !personTxns.some((txn) => txn.id === editingPersonId)) {
+        resetPersonForm();
+      }
       renderPeople();
     }
+
+    function startPersonEdit(txn) {
+      editingPersonId = txn.id;
+      editingPersonKey = personKey(txn.person);
+      $("personName").value = String(txn.person).trim();
+      $("personType").value = txn.type;
+      $("personAmount").value = txn.amount;
+      $("personDate").value = txn.date;
+      $("personNote").value = txn.note || "";
+      $("personSaveBtn").textContent = "Save changes";
+      $("personCancelEditBtn").classList.remove("hidden");
+      $("personModal").close();
+      setStatus("peopleStatus", "");
+      $("personForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("personName").focus();
+    }
+
+    function cancelPersonEdit() {
+      const key = editingPersonKey;
+      resetPersonForm();
+      setStatus("peopleStatus", "");
+      if (key && currentUser) {
+        selectedPersonKey = key;
+        renderPeople();
+      }
+    }
+
+    $("personCancelEditBtn").addEventListener("click", cancelPersonEdit);
 
     async function deletePersonTxn(id) {
       if (!confirm("Delete this transaction?")) return;
       const { error } = await db.from("person_txns").delete().eq("id", id).eq("user_id", currentUser.id);
       if (error) setStatus("personModalStatus", error.message, true);
       else {
+        if (id === editingPersonId) resetPersonForm();
         setStatus("peopleStatus", "Transaction deleted.");
         await loadPeople();
       }
@@ -610,25 +657,25 @@
       if (!person || !PERSON_TYPE_LABELS[type] || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("peopleStatus", "Enter a person, a type, a positive amount, and a date.", true);
       }
+      const wasEditing = Boolean(editingPersonId);
+      const savedKey = personKey(person);
       $("personSaveBtn").disabled = true;
-      setStatus("peopleStatus", "Adding transaction…");
-      const { error } = await db.from("person_txns").insert({
-        user_id: currentUser.id,
-        person,
-        type,
-        amount,
-        date,
-        note: note || null,
-      });
+      setStatus("peopleStatus", wasEditing ? "Saving changes…" : "Adding transaction…");
+      const payload = { person, type, amount, date, note: note || null };
+      let result;
+      if (editingPersonId) {
+        result = await db.from("person_txns").update(payload).eq("id", editingPersonId).eq("user_id", currentUser.id);
+      } else {
+        result = await db.from("person_txns").insert({ ...payload, user_id: currentUser.id });
+      }
       $("personSaveBtn").disabled = false;
-      if (error) {
-        setStatus("peopleStatus", error.message, true);
+      if (result.error) {
+        setStatus("peopleStatus", result.error.message, true);
         return;
       }
-      $("personForm").reset();
-      $("personDate").value = new Date().toLocaleDateString("en-CA");
-      selectedPersonKey = null;
-      setStatus("peopleStatus", "Transaction added.");
+      resetPersonForm();
+      setStatus("peopleStatus", wasEditing ? "Transaction updated." : "Transaction added.");
+      selectedPersonKey = wasEditing ? savedKey : null;
       await loadPeople();
     });
 
