@@ -37,6 +37,20 @@
       border-radius: 8px; padding: 11px 12px; outline: none; font: inherit;
     }
     input:focus, select:focus { border-color: var(--accent); }
+    .person-suggest-wrap { position: relative; }
+    .person-suggest {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+      background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+    }
+    .person-suggest-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 9px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .person-suggest-item:hover,
+    .person-suggest-item.active { background: var(--border); }
+    .person-suggest-name { color: var(--text); overflow-wrap: anywhere; }
+    .person-suggest-balance { color: var(--muted); font-size: 12px; text-align: right; flex-shrink: 0; }
     button {
       border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 600;
       cursor: pointer; background: var(--accent); color: #07111f;
@@ -148,10 +162,10 @@
         <h2>People</h2>
         <form id="personForm">
           <div class="form-grid">
-            <div>
+            <div class="person-suggest-wrap">
               <label for="personName">Person</label>
-              <input id="personName" list="personNames" maxlength="120" placeholder="e.g. Ravi" required />
-              <datalist id="personNames"></datalist>
+              <input id="personName" autocomplete="off" maxlength="120" placeholder="e.g. Ravi" required />
+              <div id="personSuggest" class="person-suggest hidden" role="listbox"></div>
             </div>
             <div>
               <label for="personType">Type</label>
@@ -202,7 +216,10 @@
     let selectedPersonKey = null;
     let editingPersonId = null;
     let editingPersonKey = null;
+    let personSuggestItems = [];
+    let personSuggestIndex = -1;
     const PERSON_PAGE_SIZE = 1000;
+    const MAX_PERSON_SUGGESTIONS = 5;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
 
     $("expenseDate").value = new Date().toLocaleDateString("en-CA");
@@ -403,7 +420,7 @@
       const modal = $("personModal");
       if (modal.open) modal.close();
       modal.replaceChildren();
-      $("personNames").replaceChildren();
+      hidePersonSuggest();
       $("personList").replaceChildren();
       resetPersonForm();
       setStatus("peopleStatus", "");
@@ -432,6 +449,96 @@
       });
       return groups;
     }
+
+    function hidePersonSuggest() {
+      const list = $("personSuggest");
+      list.classList.add("hidden");
+      list.replaceChildren();
+      personSuggestItems = [];
+      personSuggestIndex = -1;
+    }
+
+    function selectPersonSuggestion(name) {
+      $("personName").value = name;
+      hidePersonSuggest();
+      $("personAmount").focus();
+    }
+
+    function updatePersonSuggestHighlight() {
+      personSuggestItems.forEach((item, index) => {
+        const active = index === personSuggestIndex;
+        item.element.classList.toggle("active", active);
+        item.element.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    function showPersonSuggest() {
+      const query = $("personName").value.trim().toLowerCase();
+      const groups = [...groupPeople().values()]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .filter((group) => !query || group.name.toLowerCase().includes(query))
+        .slice(0, MAX_PERSON_SUGGESTIONS);
+
+      hidePersonSuggest();
+      if (!groups.length) return;
+
+      const fragment = document.createDocumentFragment();
+      groups.forEach((group) => {
+        const item = document.createElement("div");
+        item.className = "person-suggest-item";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+
+        const name = document.createElement("span");
+        name.className = "person-suggest-name";
+        name.textContent = group.name;
+
+        const balance = document.createElement("span");
+        balance.className = "person-suggest-balance";
+        balance.textContent = balanceText(group.balance);
+
+        item.append(name, balance);
+        item.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          selectPersonSuggestion(group.name);
+        });
+        personSuggestItems.push({ name: group.name, element: item });
+        fragment.appendChild(item);
+      });
+
+      const list = $("personSuggest");
+      list.replaceChildren(fragment);
+      list.classList.remove("hidden");
+    }
+
+    $("personName").addEventListener("focus", showPersonSuggest);
+    $("personName").addEventListener("input", showPersonSuggest);
+    $("personName").addEventListener("blur", hidePersonSuggest);
+    $("personName").addEventListener("keydown", (event) => {
+      const list = $("personSuggest");
+      if (list.classList.contains("hidden")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hidePersonSuggest();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (!personSuggestItems.length) return;
+        event.preventDefault();
+        if (event.key === "ArrowDown") {
+          personSuggestIndex = (personSuggestIndex + 1) % personSuggestItems.length;
+        } else {
+          personSuggestIndex = personSuggestIndex <= 0 ? personSuggestItems.length - 1 : personSuggestIndex - 1;
+        }
+        updatePersonSuggestHighlight();
+        return;
+      }
+      if (event.key === "Enter" && personSuggestIndex >= 0 && personSuggestItems[personSuggestIndex]) {
+        event.preventDefault();
+        selectPersonSuggestion(personSuggestItems[personSuggestIndex].name);
+      }
+    });
+    $("personForm").addEventListener("reset", hidePersonSuggest);
 
     async function fetchPersonTxns() {
       const all = [];
@@ -528,14 +635,6 @@
 
     function renderPeople() {
       const groups = [...groupPeople().values()].sort((a, b) => a.name.localeCompare(b.name));
-      const datalist = $("personNames");
-      datalist.replaceChildren();
-      groups.forEach((group) => {
-        const option = document.createElement("option");
-        option.value = group.name;
-        option.textContent = group.name;
-        datalist.appendChild(option);
-      });
 
       if (!groups.length) {
         renderPersonMessage("No people yet. Add a transaction above.");
