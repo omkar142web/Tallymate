@@ -129,7 +129,14 @@
           <div class="total-label">Total expenses</div>
           <div id="total" class="total">₹0.00</div>
         </div>
-        <div class="sub">All your saved expenses</div>
+        <div>
+          <div class="total-label">To receive</div>
+          <div id="toReceive" class="total money-owed">—</div>
+        </div>
+        <div>
+          <div class="total-label">To pay</div>
+          <div id="toPay" class="total money-owe">—</div>
+        </div>
       </section>
 
       <section class="panel">
@@ -430,6 +437,7 @@
     function clearPeople() {
       personTxns = [];
       selectedPersonKey = null;
+      setPeopleSummaryPending();
       const modal = $("personModal");
       if (modal.open) modal.close();
       modal.replaceChildren();
@@ -473,6 +481,22 @@
         else if (txn.type === "paid_back") group.balance += amount;
       });
       return groups;
+    }
+
+    function setPeopleSummaryPending() {
+      $("toReceive").textContent = "—";
+      $("toPay").textContent = "—";
+    }
+
+    function updatePeopleSummary() {
+      let toReceive = 0;
+      let toPay = 0;
+      groupPeople().forEach((group) => {
+        if (group.balance > 0) toReceive += group.balance;
+        else if (group.balance < 0) toPay -= group.balance;
+      });
+      $("toReceive").textContent = formatMoney(toReceive);
+      $("toPay").textContent = formatMoney(toPay);
     }
 
     function hidePersonSuggest() {
@@ -702,11 +726,13 @@
 
     async function loadPeople() {
       if (!currentUser) return;
+      setPeopleSummaryPending();
       renderPersonMessage("Loading people…");
       const { data, error } = await fetchPersonTxns();
       if (!currentUser) return;
       if (error) {
         personTxns = [];
+        setPeopleSummaryPending();
         renderPersonMessage("Could not load people.");
         setStatus("peopleStatus", error.message, true);
         return;
@@ -716,6 +742,7 @@
         resetPersonForm();
       }
       renderPeople();
+      updatePeopleSummary();
     }
 
     function startPersonEdit(txn) {
