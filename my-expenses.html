@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Expenses</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel2: #18212c;
+      --border: #263241;
+      --text: #edf2f7;
+      --muted: #98a6b8;
+      --accent: #67a6ff;
+      --danger: #ff6b75;
+      --success: #73d6a1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { width: min(900px, 92%); margin: 38px auto; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
+    h1 { font-size: 27px; margin: 0; letter-spacing: -.6px; }
+    .sub { color: var(--muted); margin-top: 4px; font-size: 13px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+    h2 { font-size: 17px; margin: 0 0 16px; }
+    .auth-grid, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    input {
+      width: 100%; background: #0d131b; border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 11px 12px; outline: none; font: inherit;
+    }
+    input:focus { border-color: var(--accent); }
+    button {
+      border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 600;
+      cursor: pointer; background: var(--accent); color: #07111f;
+    }
+    button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: transparent; color: var(--danger); border: 1px solid #59303a; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .hidden { display: none !important; }
+    .status { color: var(--muted); min-height: 22px; margin: 12px 0 0; font-size: 13px; }
+    .summary { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+    .total-label { color: var(--muted); font-size: 13px; }
+    .total { font-size: 30px; font-weight: 750; letter-spacing: -.8px; }
+    .expense { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .expense:last-child { border-bottom: 0; }
+    .expense-title { font-weight: 650; overflow-wrap: anywhere; }
+    .expense-date { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .expense-right { text-align: right; flex-shrink: 0; }
+    .amount { font-weight: 700; margin-bottom: 7px; }
+    .small-actions { display: flex; justify-content: flex-end; gap: 6px; }
+    .small-actions button { font-size: 12px; padding: 5px 9px; }
+    .empty { color: var(--muted); padding: 16px 0; }
+    @media (max-width: 600px) {
+      .wrap { margin: 22px auto; }
+      .panel { padding: 16px; }
+      .auth-grid, .form-grid { grid-template-columns: 1fr; }
+      .form-grid .full { grid-column: auto; }
+      header { align-items: flex-start; }
+      .summary { align-items: flex-start; flex-direction: column; }
+      .expense { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <h1>My Expenses</h1>
+        <div class="sub">A simple place to keep track of your spending.</div>
+      </div>
+      <button id="logoutBtn" class="secondary hidden">Log out</button>
+    </header>
+
+    <section id="authPanel" class="panel">
+      <h2>Welcome</h2>
+      <div class="auth-grid">
+        <div>
+          <label for="email">Email</label>
+          <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="At least 6 characters" autocomplete="current-password" />
+        </div>
+      </div>
+      <div class="actions">
+        <button id="loginBtn">Log in</button>
+        <button id="signupBtn" class="secondary">Create account</button>
+      </div>
+      <p id="authStatus" class="status" role="status"></p>
+    </section>
+
+    <section id="appPanel" class="hidden">
+      <section class="panel summary">
+        <div>
+          <div class="total-label">Total expenses</div>
+          <div id="total" class="total">₹0.00</div>
+        </div>
+        <div class="sub">All your saved expenses</div>
+      </section>
+
+      <section class="panel">
+        <h2 id="formHeading">Add expense</h2>
+        <form id="expenseForm">
+          <div class="form-grid">
+            <div class="full">
+              <label for="title">Expense title</label>
+              <input id="title" maxlength="120" placeholder="e.g. Lunch" required />
+            </div>
+            <div>
+              <label for="amount">Amount (₹)</label>
+              <input id="amount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+            </div>
+            <div>
+              <label for="expenseDate">Date</label>
+              <input id="expenseDate" type="date" required />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="saveBtn" type="submit">Add expense</button>
+            <button id="cancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
+          </div>
+        </form>
+        <p id="appStatus" class="status" role="status"></p>
+      </section>
+
+      <section class="panel">
+        <h2>Recent expenses</h2>
+        <div id="expenseList"><div class="empty">Loading expenses…</div></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    // Supabase project configuration (publishable/anon key is intended for browser use).
+    const SUPABASE_URL = "https://ifvmpgqiljopwuhqtcpz.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_hBpQybZP0H6x6QK_hIOz7w_I7z1NJ_J";
+    const { createClient } = supabase;
+    const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const $ = (id) => document.getElementById(id);
+    let currentUser = null;
+    let editingId = null;
+
+    $("expenseDate").value = new Date().toLocaleDateString("en-CA");
+
+    function setStatus(id, message, isError = false) {
+      $(id).textContent = message;
+      $(id).style.color = isError ? "var(--danger)" : "var(--muted)";
+    }
+
+    function formatMoney(value) {
+      return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value));
+    }
+
+    function showLoggedIn(user) {
+      currentUser = user;
+      $("authPanel").classList.add("hidden");
+      $("appPanel").classList.remove("hidden");
+      $("logoutBtn").classList.remove("hidden");
+      loadExpenses();
+    }
+
+    function showLoggedOut() {
+      currentUser = null;
+      editingId = null;
+      $("authPanel").classList.remove("hidden");
+      $("appPanel").classList.add("hidden");
+      $("logoutBtn").classList.add("hidden");
+      resetForm();
+    }
+
+    async function authAction(action) {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if (!email || !password) return setStatus("authStatus", "Enter your email and password.", true);
+      setStatus("authStatus", "Please wait…");
+      try {
+        let result;
+        if (action === "signup") {
+          result = await db.auth.signUp({ email, password });
+          if (!result.error && !result.data.session) {
+            setStatus("authStatus", "Account created. Check your email to confirm, then log in.");
+            return;
+          }
+        } else {
+          result = await db.auth.signInWithPassword({ email, password });
+        }
+        if (result.error) throw result.error;
+        if (result.data.user) showLoggedIn(result.data.user);
+        setStatus("authStatus", action === "signup" ? "Account created." : "Logged in.");
+      } catch (error) {
+        setStatus("authStatus", error.message || "Authentication failed.", true);
+      }
+    }
+
+    $("loginBtn").addEventListener("click", () => authAction("login"));
+    $("signupBtn").addEventListener("click", () => authAction("signup"));
+    $("logoutBtn").addEventListener("click", async () => {
+      const { error } = await db.auth.signOut();
+      if (error) setStatus("appStatus", error.message, true);
+      else showLoggedOut();
+    });
+
+    async function loadExpenses() {
+      if (!currentUser) return;
+      $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
+      const { data, error } = await db.from("expenses")
+        .select("id, title, amount, date")
+        .eq("user_id", currentUser.id)
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) {
+        $("expenseList").innerHTML = '<div class="empty">Could not load expenses.</div>';
+        setStatus("appStatus", error.message, true);
+        return;
+      }
+      const expenses = data || [];
+      const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
+      $("total").textContent = formatMoney(total);
+      if (!expenses.length) {
+        $("expenseList").innerHTML = '<div class="empty">No expenses yet. Add your first one above.</div>';
+        return;
+      }
+      $("expenseList").innerHTML = "";
+      expenses.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "expense";
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "expense-title";
+        title.textContent = item.title;
+        const date = document.createElement("div");
+        date.className = "expense-date";
+        date.textContent = new Date(item.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        left.append(title, date);
+
+        const right = document.createElement("div");
+        right.className = "expense-right";
+        const amount = document.createElement("div");
+        amount.className = "amount";
+        amount.textContent = formatMoney(item.amount);
+        const actions = document.createElement("div");
+        actions.className = "small-actions";
+        const edit = document.createElement("button");
+        edit.className = "secondary";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => startEdit(item));
+        const del = document.createElement("button");
+        del.className = "danger";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => deleteExpense(item.id));
+        actions.append(edit, del);
+        right.append(amount, actions);
+        row.append(left, right);
+        $("expenseList").appendChild(row);
+      });
+    }
+
+    function resetForm() {
+      $("expenseForm").reset();
+      $("expenseDate").value = new Date().toLocaleDateString("en-CA");
+      editingId = null;
+      $("formHeading").textContent = "Add expense";
+      $("saveBtn").textContent = "Add expense";
+      $("cancelEditBtn").classList.add("hidden");
+    }
+
+    function startEdit(item) {
+      editingId = item.id;
+      $("title").value = item.title;
+      $("amount").value = item.amount;
+      $("expenseDate").value = item.date;
+      $("formHeading").textContent = "Edit expense";
+      $("saveBtn").textContent = "Save changes";
+      $("cancelEditBtn").classList.remove("hidden");
+      $("title").focus();
+    }
+
+    $("cancelEditBtn").addEventListener("click", resetForm);
+
+    $("expenseForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!currentUser) return;
+      const title = $("title").value.trim();
+      const amount = Number($("amount").value);
+      const date = $("expenseDate").value;
+      if (!title || !Number.isFinite(amount) || amount <= 0 || !date) {
+        return setStatus("appStatus", "Enter a title, a positive amount, and a date.", true);
+      }
+      $("saveBtn").disabled = true;
+      setStatus("appStatus", editingId ? "Saving changes…" : "Adding expense…");
+      const payload = { title, amount, date };
+      let result;
+      if (editingId) {
+        result = await db.from("expenses").update(payload).eq("id", editingId).eq("user_id", currentUser.id);
+      } else {
+        result = await db.from("expenses").insert({ ...payload, user_id: currentUser.id });
+      }
+      $("saveBtn").disabled = false;
+      if (result.error) {
+        setStatus("appStatus", result.error.message, true);
+        return;
+      }
+      resetForm();
+      setStatus("appStatus", editingId ? "Expense updated." : "Expense added.");
+      await loadExpenses();
+    });
+
+    async function deleteExpense(id) {
+      if (!confirm("Delete this expense?")) return;
+      const { error } = await db.from("expenses").delete().eq("id", id).eq("user_id", currentUser.id);
+      if (error) setStatus("appStatus", error.message, true);
+      else {
+        setStatus("appStatus", "Expense deleted.");
+        await loadExpenses();
+      }
+    }
+
+    db.auth.getSession().then(({ data, error }) => {
+      if (error) setStatus("authStatus", error.message, true);
+      if (data.session) showLoggedIn(data.session.user);
+    });
+    db.auth.onAuthStateChange((_event, session) => {
+      if (session && !currentUser) showLoggedIn(session.user);
+      if (!session && currentUser) showLoggedOut();
+    });
+  </script>
+</body>
+</html>
