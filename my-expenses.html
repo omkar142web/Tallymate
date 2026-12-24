@@ -32,11 +32,11 @@
     .auth-grid, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .form-grid .full { grid-column: 1 / -1; }
     label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-    input {
+    input, select {
       width: 100%; background: #0d131b; border: 1px solid var(--border); color: var(--text);
       border-radius: 8px; padding: 11px 12px; outline: none; font: inherit;
     }
-    input:focus { border-color: var(--accent); }
+    input:focus, select:focus { border-color: var(--accent); }
     button {
       border: 0; border-radius: 8px; padding: 10px 14px; font: inherit; font-weight: 600;
       cursor: pointer; background: var(--accent); color: #07111f;
@@ -137,6 +137,45 @@
         <h2>Recent expenses</h2>
         <div id="expenseList"><div class="empty">Loading expenses…</div></div>
       </section>
+
+      <section class="panel">
+        <h2>People</h2>
+        <form id="personForm">
+          <div class="form-grid">
+            <div>
+              <label for="personName">Person</label>
+              <input id="personName" list="personNames" maxlength="120" placeholder="e.g. Ravi" required />
+              <datalist id="personNames"></datalist>
+            </div>
+            <div>
+              <label for="personType">Type</label>
+              <select id="personType" required>
+                <option value="lent">Lent</option>
+                <option value="borrowed">Borrowed</option>
+                <option value="got_back">Got back</option>
+                <option value="paid_back">Paid back</option>
+              </select>
+            </div>
+            <div>
+              <label for="personAmount">Amount (₹)</label>
+              <input id="personAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+            </div>
+            <div>
+              <label for="personDate">Date</label>
+              <input id="personDate" type="date" required />
+            </div>
+            <div class="full">
+              <label for="personNote">Note (optional)</label>
+              <input id="personNote" maxlength="500" placeholder="e.g. Dinner split" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="personSaveBtn" type="submit">Add transaction</button>
+          </div>
+        </form>
+        <p id="peopleStatus" class="status" role="status"></p>
+        <div id="personList"><div class="empty">Loading people…</div></div>
+      </section>
     </section>
   </main>
 
@@ -150,8 +189,13 @@
     const $ = (id) => document.getElementById(id);
     let currentUser = null;
     let editingId = null;
+    let personTxns = [];
+    let selectedPersonKey = null;
+    const PERSON_PAGE_SIZE = 1000;
+    const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
 
     $("expenseDate").value = new Date().toLocaleDateString("en-CA");
+    $("personDate").value = new Date().toLocaleDateString("en-CA");
 
     function setStatus(id, message, isError = false) {
       $(id).textContent = message;
@@ -168,6 +212,7 @@
       $("appPanel").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
       loadExpenses();
+      loadPeople();
     }
 
     function showLoggedOut() {
@@ -177,6 +222,7 @@
       $("appPanel").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       resetForm();
+      clearPeople();
     }
 
     async function authAction(action) {
@@ -326,6 +372,233 @@
         await loadExpenses();
       }
     }
+
+    function personKey(name) {
+      return String(name || "").trim().toLowerCase();
+    }
+
+    function clearPeople() {
+      personTxns = [];
+      selectedPersonKey = null;
+      $("personNames").replaceChildren();
+      $("personList").replaceChildren();
+      $("personForm").reset();
+      $("personDate").value = new Date().toLocaleDateString("en-CA");
+      setStatus("peopleStatus", "");
+    }
+
+    function balanceText(balance) {
+      const rounded = Math.round(balance * 100) / 100;
+      if (rounded === 0) return "settled";
+      return rounded > 0 ? `owes you ${formatMoney(rounded)}` : `you owe ${formatMoney(Math.abs(rounded))}`;
+    }
+
+    function groupPeople() {
+      const groups = new Map();
+      personTxns.forEach((txn) => {
+        const key = personKey(txn.person);
+        if (!key) return;
+        if (!groups.has(key)) {
+          groups.set(key, { key, name: String(txn.person).trim(), balance: 0 });
+        }
+        const group = groups.get(key);
+        const amount = Number(txn.amount) || 0;
+        if (txn.type === "lent") group.balance += amount;
+        else if (txn.type === "got_back") group.balance -= amount;
+        else if (txn.type === "borrowed") group.balance -= amount;
+        else if (txn.type === "paid_back") group.balance += amount;
+      });
+      return groups;
+    }
+
+    async function fetchPersonTxns() {
+      const all = [];
+      for (let from = 0; ; from += PERSON_PAGE_SIZE) {
+        const { data, error } = await db.from("person_txns")
+          .select("id, person, type, amount, date, note")
+          .eq("user_id", currentUser.id)
+          .order("date", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + PERSON_PAGE_SIZE - 1);
+        if (error) return { data: null, error };
+        const rows = data || [];
+        all.push(...rows);
+        if (rows.length < PERSON_PAGE_SIZE) break;
+      }
+      return { data: all, error: null };
+    }
+
+    function renderPersonMessage(message) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = message;
+      $("personList").replaceChildren(empty);
+    }
+
+    function renderPersonDetail(key) {
+      const groups = groupPeople();
+      const group = groups.get(key);
+      const txns = personTxns.filter((txn) => personKey(txn.person) === key);
+      const fragment = document.createDocumentFragment();
+
+      const head = document.createElement("div");
+      head.className = "summary";
+      const info = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "expense-title";
+      name.textContent = group ? group.name : "";
+      const balance = document.createElement("div");
+      balance.className = "expense-date";
+      balance.textContent = group ? balanceText(group.balance) : "";
+      info.append(name, balance);
+      const back = document.createElement("button");
+      back.type = "button";
+      back.className = "secondary";
+      back.textContent = "Back";
+      back.addEventListener("click", () => {
+        selectedPersonKey = null;
+        renderPeople();
+      });
+      head.append(info, back);
+      fragment.appendChild(head);
+
+      txns.forEach((txn) => {
+        const row = document.createElement("div");
+        row.className = "expense";
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "expense-title";
+        title.textContent = PERSON_TYPE_LABELS[txn.type] || txn.type;
+        const date = document.createElement("div");
+        date.className = "expense-date";
+        const dateText = new Date(txn.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        date.textContent = txn.note ? `${dateText} · ${txn.note}` : dateText;
+        left.append(title, date);
+
+        const right = document.createElement("div");
+        right.className = "expense-right";
+        const amount = document.createElement("div");
+        amount.className = "amount";
+        amount.textContent = formatMoney(txn.amount);
+        const actions = document.createElement("div");
+        actions.className = "small-actions";
+        const del = document.createElement("button");
+        del.className = "danger";
+        del.textContent = "Delete";
+        del.addEventListener("click", () => deletePersonTxn(txn.id));
+        actions.appendChild(del);
+        right.append(amount, actions);
+        row.append(left, right);
+        fragment.appendChild(row);
+      });
+
+      $("personList").replaceChildren(fragment);
+    }
+
+    function renderPeople() {
+      const groups = [...groupPeople().values()].sort((a, b) => a.name.localeCompare(b.name));
+      const datalist = $("personNames");
+      datalist.replaceChildren();
+      groups.forEach((group) => {
+        const option = document.createElement("option");
+        option.value = group.name;
+        option.textContent = group.name;
+        datalist.appendChild(option);
+      });
+
+      if (!groups.length) {
+        renderPersonMessage("No people yet. Add a transaction above.");
+        return;
+      }
+      if (selectedPersonKey && groups.some((group) => group.key === selectedPersonKey)) {
+        renderPersonDetail(selectedPersonKey);
+        return;
+      }
+      selectedPersonKey = null;
+
+      const fragment = document.createDocumentFragment();
+      groups.forEach((group) => {
+        const row = document.createElement("div");
+        row.className = "expense";
+        const left = document.createElement("div");
+        const nameBtn = document.createElement("button");
+        nameBtn.type = "button";
+        nameBtn.className = "secondary";
+        nameBtn.textContent = group.name;
+        nameBtn.addEventListener("click", () => {
+          selectedPersonKey = group.key;
+          renderPeople();
+        });
+        left.appendChild(nameBtn);
+        const right = document.createElement("div");
+        right.className = "expense-right";
+        const balance = document.createElement("div");
+        balance.className = "amount";
+        balance.textContent = balanceText(group.balance);
+        right.appendChild(balance);
+        row.append(left, right);
+        fragment.appendChild(row);
+      });
+      $("personList").replaceChildren(fragment);
+    }
+
+    async function loadPeople() {
+      if (!currentUser) return;
+      renderPersonMessage("Loading people…");
+      const { data, error } = await fetchPersonTxns();
+      if (!currentUser) return;
+      if (error) {
+        personTxns = [];
+        renderPersonMessage("Could not load people.");
+        setStatus("peopleStatus", error.message, true);
+        return;
+      }
+      personTxns = data || [];
+      renderPeople();
+    }
+
+    async function deletePersonTxn(id) {
+      if (!confirm("Delete this transaction?")) return;
+      const { error } = await db.from("person_txns").delete().eq("id", id).eq("user_id", currentUser.id);
+      if (error) setStatus("peopleStatus", error.message, true);
+      else {
+        setStatus("peopleStatus", "Transaction deleted.");
+        await loadPeople();
+      }
+    }
+
+    $("personForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!currentUser) return;
+      const person = $("personName").value.trim();
+      const type = $("personType").value;
+      const amount = Number($("personAmount").value);
+      const date = $("personDate").value;
+      const note = $("personNote").value.trim();
+      if (!person || !PERSON_TYPE_LABELS[type] || !Number.isFinite(amount) || amount <= 0 || !date) {
+        return setStatus("peopleStatus", "Enter a person, a type, a positive amount, and a date.", true);
+      }
+      $("personSaveBtn").disabled = true;
+      setStatus("peopleStatus", "Adding transaction…");
+      const { error } = await db.from("person_txns").insert({
+        user_id: currentUser.id,
+        person,
+        type,
+        amount,
+        date,
+        note: note || null,
+      });
+      $("personSaveBtn").disabled = false;
+      if (error) {
+        setStatus("peopleStatus", error.message, true);
+        return;
+      }
+      $("personForm").reset();
+      $("personDate").value = new Date().toLocaleDateString("en-CA");
+      selectedPersonKey = null;
+      setStatus("peopleStatus", "Transaction added.");
+      await loadPeople();
+    });
 
     db.auth.getSession().then(({ data, error }) => {
       if (error) setStatus("authStatus", error.message, true);
