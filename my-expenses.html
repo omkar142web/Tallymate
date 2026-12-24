@@ -70,6 +70,10 @@
     .expense-date { color: var(--muted); font-size: 12px; margin-top: 3px; }
     .expense-right { text-align: right; flex-shrink: 0; }
     .amount { font-weight: 700; margin-bottom: 7px; }
+    .money-owed { color: var(--success); }
+    .money-owe { color: var(--danger); }
+    .money-repaid { color: var(--accent); }
+    .money-settled { color: var(--muted); }
     .small-actions { display: flex; justify-content: flex-end; gap: 6px; }
     .small-actions button { font-size: 12px; padding: 5px 9px; }
     .empty { color: var(--muted); padding: 16px 0; }
@@ -221,6 +225,7 @@
     const PERSON_PAGE_SIZE = 1000;
     const MAX_PERSON_SUGGESTIONS = 5;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
+    const PERSON_TYPE_MONEY_CLASSES = { lent: "money-owed", borrowed: "money-owe", got_back: "money-repaid", paid_back: "money-repaid" };
 
     $("expenseDate").value = new Date().toLocaleDateString("en-CA");
     $("personDate").value = new Date().toLocaleDateString("en-CA");
@@ -432,6 +437,18 @@
       return rounded > 0 ? `owes you ${formatMoney(rounded)}` : `you owe ${formatMoney(Math.abs(rounded))}`;
     }
 
+    function renderBalance(element, balance) {
+      const rounded = Math.round(balance * 100) / 100;
+      if (rounded === 0) {
+        element.textContent = "settled";
+        return;
+      }
+      const amount = document.createElement("span");
+      amount.className = rounded > 0 ? "money-owed" : "money-owe";
+      amount.textContent = formatMoney(Math.abs(rounded));
+      element.replaceChildren(rounded > 0 ? "owes you " : "you owe ", amount);
+    }
+
     function groupPeople() {
       const groups = new Map();
       personTxns.forEach((txn) => {
@@ -495,7 +512,7 @@
 
         const balance = document.createElement("span");
         balance.className = "person-suggest-balance";
-        balance.textContent = balanceText(group.balance);
+        renderBalance(balance, group.balance);
 
         item.append(name, balance);
         item.addEventListener("pointerdown", (event) => {
@@ -578,7 +595,7 @@
       name.textContent = group ? group.name : "";
       const balance = document.createElement("div");
       balance.className = "expense-date";
-      balance.textContent = group ? balanceText(group.balance) : "";
+      if (group) renderBalance(balance, group.balance);
       info.append(name, balance);
       const close = document.createElement("button");
       close.type = "button";
@@ -610,7 +627,7 @@
         const right = document.createElement("div");
         right.className = "expense-right";
         const amount = document.createElement("div");
-        amount.className = "amount";
+        amount.className = `amount ${PERSON_TYPE_MONEY_CLASSES[txn.type] || ""}`.trim();
         amount.textContent = formatMoney(txn.amount);
         const actions = document.createElement("div");
         actions.className = "small-actions";
@@ -657,7 +674,7 @@
           right.className = "expense-right";
           const balance = document.createElement("div");
           balance.className = "amount";
-          balance.textContent = balanceText(group.balance);
+          renderBalance(balance, group.balance);
           right.appendChild(balance);
           row.append(left, right);
           fragment.appendChild(row);
