@@ -1127,7 +1127,7 @@
       }
       const wasEditing = Boolean(editingId);
       resetForm();
-      setExpensePanelOpen(false);
+      if (wasEditing) setExpensePanelOpen(false);
       setStatus("appStatus", wasEditing ? "Expense updated." : "Expense added.");
       await loadExpenses();
     });
@@ -1830,7 +1830,7 @@
         return;
       }
       resetPersonForm();
-      setPersonPanelOpen(false);
+      if (reopenPerson) setPersonPanelOpen(false);
       setStatus("peopleStatus", wasEditing ? "Transaction updated." : "Transaction added.");
       selectedPersonKey = reopenPerson ? savedKey : null;
       await loadPeople();
@@ -3104,7 +3104,6 @@
         return;
       }
       resetNewTripForm();
-      setTripFormOpen(false);
       setStatus("tripsStatus", "Plan created.");
       await loadTrips();
     });
@@ -3340,7 +3339,7 @@
       }
       resetTripEntryForm(getSelectedTrip() || trip);
       planMemberReopenKey = null;
-      setTripEntryPanelOpen(false);
+      if (wasEditing || reopenPlanMember) setTripEntryPanelOpen(false);
       setStatus("tripEntryStatus", wasEditing ? "Expense updated." : (isExpense ? "Expense added." : "Transaction added."));
       await loadTrips();
       if (!currentUser || currentUser.id !== uid) return;
