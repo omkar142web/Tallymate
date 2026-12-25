@@ -43,11 +43,14 @@
       background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
       padding: 4px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
     }
-    .category-suggest { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
+    .category-suggest { max-height: 230px; overflow-y: auto; overscroll-behavior: contain; }
     .person-suggest-item {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       padding: 9px 10px; border-radius: 6px; cursor: pointer;
     }
+    .category-suggest .person-suggest-item { min-height: 44px; }
+    .category-add-item { border-top: 1px solid var(--border); }
+    .category-add-item .person-suggest-name { color: var(--accent); }
     .person-suggest-item:hover,
     .person-suggest-item.active { background: var(--border); }
     .person-suggest-name { color: var(--text); overflow-wrap: anywhere; }
@@ -244,7 +247,7 @@
             </div>
             <div class="full category-suggest-wrap">
               <label for="category">Category (optional)</label>
-              <input id="category" autocomplete="off" maxlength="60" placeholder="e.g. Food" />
+              <input id="category" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
               <div id="categorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
             </div>
           </div>
@@ -289,7 +292,7 @@
             </div>
             <div class="full category-suggest-wrap">
               <label for="personCategory">Category (optional)</label>
-              <input id="personCategory" autocomplete="off" maxlength="60" placeholder="e.g. Food" />
+              <input id="personCategory" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
               <div id="personCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
             </div>
             <div class="full">
@@ -505,7 +508,7 @@
       $("title").value = item.title;
       $("amount").value = item.amount;
       $("expenseDate").value = item.date;
-      $("category").value = item.category == null ? "" : String(item.category).trim();
+      $("category").value = resolveCategory(item.category);
       $("formHeading").textContent = "Edit expense";
       $("saveBtn").textContent = "Save changes";
       $("cancelEditBtn").classList.remove("hidden");
@@ -520,7 +523,7 @@
       const title = $("title").value.trim();
       const amount = Number($("amount").value);
       const date = $("expenseDate").value;
-      const categoryText = $("category").value.trim();
+      const categoryText = resolveCategory($("category").value);
       if (!title || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("appStatus", "Enter a title, a positive amount, and a date.", true);
       }
@@ -554,10 +557,21 @@
       }
     }
 
+    function normalizeCategory(value) {
+      return String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, 30).trim();
+    }
+
+    function resolveCategory(value) {
+      const normalized = normalizeCategory(value);
+      if (!normalized) return "";
+      const key = normalized.toLowerCase();
+      return allCategoryOptions().find((name) => name.toLowerCase() === key) || normalized;
+    }
+
     function collectCategories(rows) {
       const found = [];
       rows.forEach((item) => {
-        const value = item.category == null ? "" : String(item.category).trim();
+        const value = normalizeCategory(item.category);
         if (value) found.push(value);
       });
       return found;
@@ -589,9 +603,21 @@
         index = -1;
       }
 
+      function focusNextField() {
+        const form = input.form;
+        if (!form) return;
+        const fields = [...form.querySelectorAll("input, select, textarea, button")].filter((field) => (
+          !field.disabled && field.type !== "hidden" && !field.classList.contains("hidden")
+        ));
+        const next = fields[fields.indexOf(input) + 1];
+        if (next) next.focus();
+        else input.blur();
+      }
+
       function select(name) {
         input.value = name;
         hide();
+        focusNextField();
       }
 
       function updateHighlight() {
@@ -606,29 +632,40 @@
       }
 
       function show() {
-        const query = input.value.trim().toLowerCase();
-        const options = allCategoryOptions().filter((name) => !query || name.toLowerCase().includes(query));
+        const query = normalizeCategory(input.value);
+        const lowerQuery = query.toLowerCase();
+        const options = allCategoryOptions().filter((name) => !lowerQuery || name.toLowerCase().includes(lowerQuery));
+        const exactIndex = lowerQuery ? options.findIndex((name) => name.toLowerCase() === lowerQuery) : -1;
+        const rows = options.map((name) => ({ name, isAdd: false }));
+        if (lowerQuery && exactIndex < 0) rows.push({ name: query, isAdd: true });
+
         hide();
-        if (!options.length) return;
-        if (query) {
-          const exactIndex = options.findIndex((name) => name.toLowerCase() === query);
-          index = exactIndex >= 0 ? exactIndex : 0;
+        if (!rows.length) return;
+
+        if (lowerQuery) {
+          if (exactIndex >= 0) {
+            index = exactIndex;
+          } else {
+            const prefixIndex = options.findIndex((name) => name.toLowerCase().startsWith(lowerQuery));
+            index = prefixIndex >= 0 ? prefixIndex : rows.length - 1;
+          }
         }
+
         const fragment = document.createDocumentFragment();
-        options.forEach((name) => {
+        rows.forEach((row) => {
           const item = document.createElement("div");
-          item.className = "person-suggest-item";
+          item.className = row.isAdd ? "person-suggest-item category-add-item" : "person-suggest-item";
           item.setAttribute("role", "option");
           item.setAttribute("aria-selected", "false");
           const label = document.createElement("span");
           label.className = "person-suggest-name";
-          label.textContent = name;
+          label.textContent = row.isAdd ? `+ Add "${row.name}"` : row.name;
           item.appendChild(label);
           item.addEventListener("pointerdown", (event) => {
             event.preventDefault();
-            select(name);
+            select(row.name);
           });
-          items.push({ name, element: item });
+          items.push({ name: row.name, element: item });
           fragment.appendChild(item);
         });
         list.replaceChildren(fragment);
@@ -638,7 +675,10 @@
 
       input.addEventListener("focus", show);
       input.addEventListener("input", show);
-      input.addEventListener("blur", hide);
+      input.addEventListener("blur", () => {
+        input.value = resolveCategory(input.value);
+        hide();
+      });
       input.addEventListener("keydown", (event) => {
         if (list.classList.contains("hidden")) return;
         if (event.key === "Escape") {
@@ -1098,7 +1138,7 @@
       $("personType").value = txn.type;
       $("personAmount").value = txn.amount;
       $("personDate").value = txn.date;
-      $("personCategory").value = txn.category == null ? "" : String(txn.category).trim();
+      $("personCategory").value = resolveCategory(txn.category);
       $("personNote").value = txn.note || "";
       $("personSaveBtn").textContent = "Save changes";
       $("personCancelEditBtn").classList.remove("hidden");
@@ -1152,7 +1192,7 @@
       const amount = Number($("personAmount").value);
       const date = $("personDate").value;
       const note = $("personNote").value.trim();
-      const categoryText = $("personCategory").value.trim();
+      const categoryText = resolveCategory($("personCategory").value);
       if (!person || !PERSON_TYPE_LABELS[type] || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("peopleStatus", "Enter a person, a type, a positive amount, and a date.", true);
       }
