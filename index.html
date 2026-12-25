@@ -1727,6 +1727,7 @@
     let trips = [];
     let tripEntries = [];
     let selectedTripId = null;
+    let pendingTripId = null;
     let editingTripEntryId = null;
     let planMemberKey = null;
     let planMemberReopenKey = null;
@@ -1757,6 +1758,31 @@
     }
 
     const VIEW_IDS = { expenses: "expensesView", people: "peopleView", trips: "tripsView" };
+    const VIEW_STORAGE_KEY = "myExpenses.view";
+
+    function saveViewState() {
+      if (!currentUser) return;
+      try {
+        localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify({
+          userId: currentUser.id,
+          view: activeView,
+          tripId: pendingTripId ?? selectedTripId
+        }));
+      } catch (error) {
+        // Ignore storage errors.
+      }
+    }
+
+    function readViewState() {
+      try {
+        const raw = localStorage.getItem(VIEW_STORAGE_KEY);
+        if (!raw) return null;
+        const state = JSON.parse(raw);
+        return state && typeof state === "object" ? state : null;
+      } catch (error) {
+        return null;
+      }
+    }
 
     function switchView(view) {
       if (!VIEW_IDS[view]) view = "expenses";
@@ -1770,6 +1796,7 @@
         if (button.dataset.view === view) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       });
+      saveViewState();
     }
 
     function prefersReducedMotion() {
@@ -1850,7 +1877,14 @@
       $("authPanel").classList.add("hidden");
       $("appPanel").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
-      switchView("expenses");
+      const saved = readViewState();
+      const savedForUser = saved && saved.userId === user.id ? saved : null;
+      const savedView = savedForUser && VIEW_IDS[savedForUser.view] ? savedForUser.view : "expenses";
+      const savedTripId = savedForUser && savedForUser.tripId != null ? savedForUser.tripId : null;
+      if (savedTripId !== null && String(savedTripId) !== String(selectedTripId)) {
+        pendingTripId = savedTripId;
+      }
+      switchView(savedView);
       loadExpenses();
       loadPeople();
       loadTrips();
@@ -1858,6 +1892,12 @@
 
     function showLoggedOut() {
       currentUser = null;
+      pendingTripId = null;
+      try {
+        localStorage.removeItem(VIEW_STORAGE_KEY);
+      } catch (error) {
+        // Ignore storage errors.
+      }
       editingId = null;
       expenseCategories = [];
       personCategories = [];
@@ -3707,15 +3747,18 @@
     function openTrip(id) {
       const trip = trips.find((item) => String(item.id) === String(id));
       if (!trip) return;
+      pendingTripId = null;
       selectedTripId = trip.id;
       resetTripDetailState(trip);
       $("tripListView").classList.add("hidden");
       $("tripDetailView").classList.remove("hidden");
       renderTripDetail();
       window.scrollTo(0, 0);
+      saveViewState();
     }
 
     function backToTripList() {
+      pendingTripId = null;
       const trip = getSelectedTrip();
       resetTripDetailState(trip);
       selectedTripId = null;
@@ -3723,6 +3766,7 @@
       $("tripListView").classList.remove("hidden");
       renderTripList();
       window.scrollTo(0, 0);
+      saveViewState();
     }
 
     async function fetchAllUserRows(table, columns, orders) {
@@ -3768,11 +3812,25 @@
       trips = tripsResult.data || [];
       tripEntries = entriesResult.data || [];
       tripCategories = collectCategories(tripEntries);
+      if (pendingTripId !== null) {
+        const restoreTripId = pendingTripId;
+        pendingTripId = null;
+        if (trips.some((trip) => String(trip.id) === String(restoreTripId))) {
+          openTrip(restoreTripId);
+        } else {
+          selectedTripId = null;
+          resetTripDetailState(null);
+          $("tripDetailView").classList.add("hidden");
+          $("tripListView").classList.remove("hidden");
+          saveViewState();
+        }
+      }
       if (selectedTripId !== null && !trips.some((trip) => String(trip.id) === String(selectedTripId))) {
         selectedTripId = null;
         resetTripDetailState(null);
         $("tripDetailView").classList.add("hidden");
         $("tripListView").classList.remove("hidden");
+        saveViewState();
       }
       renderTripList();
       if (selectedTripId !== null) renderTripDetail();
@@ -4128,6 +4186,7 @@
       resetTripDetailState(null);
       $("tripDetailView").classList.add("hidden");
       $("tripListView").classList.remove("hidden");
+      saveViewState();
       setStatus("tripsStatus", "Plan deleted.");
       await loadTrips();
     });
