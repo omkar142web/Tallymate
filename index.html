@@ -764,27 +764,103 @@
 
     /* Dialogs */
     dialog {
-      width: min(520px, 92%);
-      max-height: 80vh;
-      overflow: auto;
+      width: min(520px, calc(100% - 24px));
+      max-height: 85dvh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
       background: var(--paper);
       color: var(--ink);
-      border: 3px solid var(--ink);
+      border: 1px solid var(--rule);
       border-radius: 0;
       padding: 22px;
-      box-shadow: 8px 8px 0 var(--accent);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .6);
     }
 
     dialog::backdrop {
       background: rgba(20, 20, 20, .7);
     }
 
+    dialog .status:empty {
+      margin: 0;
+      min-height: 0;
+    }
+
     #personModal,
     #planMemberModal {
       width: min(520px, calc(100% - 24px));
-      max-height: 80dvh;
+      max-height: 85dvh;
       overflow-y: auto;
       overscroll-behavior: contain;
+    }
+
+    /* Scrollbars */
+    @supports selector(::-webkit-scrollbar) {
+      html::-webkit-scrollbar,
+      #personModal::-webkit-scrollbar,
+      #planMemberModal::-webkit-scrollbar,
+      #calcModal::-webkit-scrollbar,
+      .person-suggest::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+
+      html::-webkit-scrollbar-track,
+      #personModal::-webkit-scrollbar-track,
+      #planMemberModal::-webkit-scrollbar-track,
+      #calcModal::-webkit-scrollbar-track,
+      .person-suggest::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      html::-webkit-scrollbar-thumb,
+      #personModal::-webkit-scrollbar-thumb,
+      #planMemberModal::-webkit-scrollbar-thumb,
+      #calcModal::-webkit-scrollbar-thumb,
+      .person-suggest::-webkit-scrollbar-thumb {
+        background: var(--rule);
+        border-radius: 99px;
+      }
+
+      @media (hover: hover) {
+        html::-webkit-scrollbar-thumb:hover,
+        #personModal::-webkit-scrollbar-thumb:hover,
+        #planMemberModal::-webkit-scrollbar-thumb:hover,
+        #calcModal::-webkit-scrollbar-thumb:hover,
+        .person-suggest::-webkit-scrollbar-thumb:hover {
+          background: var(--muted);
+        }
+      }
+
+      html::-webkit-scrollbar-button,
+      #personModal::-webkit-scrollbar-button,
+      #planMemberModal::-webkit-scrollbar-button,
+      #calcModal::-webkit-scrollbar-button,
+      .person-suggest::-webkit-scrollbar-button {
+        display: none;
+      }
+
+      @media (max-width: 600px) {
+        html::-webkit-scrollbar,
+        #personModal::-webkit-scrollbar,
+        #planMemberModal::-webkit-scrollbar,
+        #calcModal::-webkit-scrollbar,
+        .person-suggest::-webkit-scrollbar {
+          width: 4px;
+          height: 4px;
+        }
+      }
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      html,
+      #personModal,
+      #planMemberModal,
+      #calcModal,
+      .person-suggest {
+        scrollbar-width: thin;
+        scrollbar-color: var(--rule) transparent;
+      }
     }
 
     #planMemberModal:focus,
@@ -818,7 +894,7 @@
       align-items: stretch;
       gap: 10px;
       padding-bottom: 14px;
-      border-bottom: 3px solid var(--ink);
+      border-bottom: 1px solid var(--rule);
     }
 
     #personModal .summary>div:first-child,
