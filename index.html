@@ -949,6 +949,8 @@
       if ($("calcModal").open) $("calcModal").close();
       resetForm();
       setExpensePanelOpen(false);
+      $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
+      $("total").textContent = "₹0.00";
       clearPeople();
       setPersonPanelOpen(false);
       clearTrips();
@@ -1007,7 +1009,7 @@
     async function loadExpenses() {
       if (!currentUser) return;
       expenseCategories = [];
-      $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
+      if (!$("expenseList").querySelector(".expense")) $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
       const { data, error } = await db.from("expenses")
         .select("id, title, amount, date, category")
         .eq("user_id", currentUser.id)
@@ -1704,8 +1706,10 @@
     async function loadPeople() {
       if (!currentUser) return;
       personCategories = [];
-      setPeopleSummaryPending();
-      renderPersonMessage("Loading people…");
+      if (!$("personList").querySelector(".expense")) {
+        setPeopleSummaryPending();
+        renderPersonMessage("Loading people…");
+      }
       const { data, error } = await fetchPersonTxns();
       if (!currentUser) return;
       if (error) {
@@ -2818,7 +2822,7 @@
       if (!currentUser) return;
       const uid = currentUser.id;
       tripCategories = [];
-      if (selectedTripId === null) renderTripMessage("tripList", "Loading plans…");
+      if (selectedTripId === null && !$("tripList").querySelector(".expense")) renderTripMessage("tripList", "Loading plans…");
       const [tripsResult, entriesResult] = await Promise.all([
         fetchAllUserRows("trips", "id, name, members, created_at", [["created_at", { ascending: false }], ["id", { ascending: false }]]),
         fetchAllUserRows("trip_entries", "id, trip_id, kind, title, amount, paid_by, split_among, date, category, created_at", [["date", { ascending: false }], ["id", { ascending: false }]])
