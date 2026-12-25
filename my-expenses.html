@@ -661,10 +661,7 @@
           label.className = "person-suggest-name";
           label.textContent = row.isAdd ? `+ Add "${row.name}"` : row.name;
           item.appendChild(label);
-          item.addEventListener("pointerdown", (event) => {
-            event.preventDefault();
-            select(row.name);
-          });
+          item.addEventListener("click", () => select(row.name));
           items.push({ name: row.name, element: item });
           fragment.appendChild(item);
         });
@@ -673,6 +670,7 @@
         updateHighlight();
       }
 
+      list.addEventListener("mousedown", (e) => e.preventDefault());
       input.addEventListener("focus", show);
       input.addEventListener("input", show);
       input.addEventListener("blur", () => {
@@ -842,10 +840,7 @@
         renderBalance(balance, group.balance);
 
         item.append(name, balance);
-        item.addEventListener("pointerdown", (event) => {
-          event.preventDefault();
-          selectPersonSuggestion(group.name);
-        });
+        item.addEventListener("click", () => selectPersonSuggestion(group.name));
         personSuggestItems.push({ name: group.name, element: item });
         fragment.appendChild(item);
       });
@@ -856,6 +851,7 @@
       list.classList.remove("hidden");
     }
 
+    $("personSuggest").addEventListener("mousedown", (e) => e.preventDefault());
     $("personName").addEventListener("focus", showPersonSuggest);
     $("personName").addEventListener("input", showPersonSuggest);
     $("personName").addEventListener("blur", hidePersonSuggest);
