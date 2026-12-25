@@ -396,18 +396,38 @@
     }
 
     #tripBackBtn {
-      background: transparent;
-      border: 0;
-      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      align-self: flex-start;
+      height: 36px;
       min-height: 0;
+      padding: 0 14px 0 10px;
+      /* border-radius: 999px; */
+      background: var(--sheet);
+      border: 1px solid var(--rule);
+      color: var(--ink);
       font-size: 14px;
-      color: var(--muted);
+      font-weight: 600;
+    }
+
+    #tripBackBtn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      transition: transform 150ms ease;
     }
 
     @media (hover: hover) {
       #tripBackBtn:hover {
-        background: transparent;
+        background: var(--sheet);
+        border-color: var(--accent);
         color: var(--ink);
+      }
+
+      #tripBackBtn:hover svg {
+        transform: translateX(-2px);
       }
     }
 
@@ -1043,6 +1063,10 @@
       .collapsible {
         transition: none;
       }
+
+      #tripBackBtn svg {
+        transition: none;
+      }
     }
 
     /* Dark mode contrast */
@@ -1380,7 +1404,11 @@
         <section id="tripDetailView" class="hidden">
           <section class="panel">
             <div class="trip-header">
-              <button id="tripBackBtn" type="button" class="secondary">← Back</button>
+              <button id="tripBackBtn" type="button" class="secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 6l-6 6 6 6"></path>
+                </svg>Back</button>
               <h2 id="tripDetailName" class="trip-detail-name"></h2>
             </div>
             <div class="actions trip-detail-actions">
