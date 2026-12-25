@@ -1,0 +1,38 @@
+# AGENTS.md
+
+## Stack
+- Vanilla HTML/CSS/JS, no build step
+- Supabase JS v2 (CDN): Auth, Postgres, RLS
+
+## Files
+- `my-expenses.html`: main app
+- `admin.html`: admin panel, uses the `public.admin` SQL function
+- `supabase-schema.sql`: reference copy of the DB schema
+
+## Database
+- `expenses`: id (uuid), user_id, title, amount, date, created_at
+- `person_txns`: id (bigint), user_id, person, type (lent | borrowed | got_back | paid_back), amount, date, note
+- `tasks`: legacy, unused
+
+## Rules
+- Small targeted edits. No full rewrites or unrelated changes.
+- Don't paste code in replies. Say what changed, in 2-3 lines.
+- Only the Supabase URL and publishable key may appear in client code.
+- Every user table needs RLS limiting rows to `auth.uid()`.
+- Render user text with `textContent`, never `innerHTML`.
+- Don't run or suggest destructive SQL without asking first.
+- A new user-owned table must also be added to the admin delete action.
+- If the schema changes, update `supabase-schema.sql` and this file.
+- Say what you tested and what you didn't.
+
+## Done
+- Auth: log in, sign up, log out, Enter to log in
+- Expenses: add, edit, delete, total
+- People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay
+- Admin: create, list, set password, delete
+- Dark responsive UI, custom scrollbars
+
+## Next
+1. Verify RLS and policies on all tables
+2. Make `supabase-schema.sql` complete and runnable, with policies, indexes and the admin function
+3. Remove unused `.vscode/` and `supabase/functions/`; decide on `tasks`
