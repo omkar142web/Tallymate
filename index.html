@@ -663,6 +663,8 @@
 
     .plan-balance-row {
       width: 100%;
+      padding-left: 10px;
+      padding-right: 10px;
       border-width: 0 0 1px;
       background: transparent;
       color: var(--ink);
@@ -670,9 +672,11 @@
       font-weight: 400;
     }
 
-    .plan-balance-row:hover {
-      background: #3a2418;
-      color: var(--ink);
+    @media (hover: hover) {
+      .plan-balance-row:hover {
+        background: #3a2418;
+        color: var(--ink);
+      }
     }
 
     .plan-balance-row .amount,
@@ -2439,24 +2443,28 @@
       } else {
         const fragment = document.createDocumentFragment();
         filteredGroups.forEach((group) => {
-          const row = document.createElement("div");
-          row.className = "expense";
-          const left = document.createElement("div");
-          const nameBtn = document.createElement("button");
-          nameBtn.type = "button";
-          nameBtn.className = "secondary";
-          nameBtn.textContent = group.name;
-          nameBtn.addEventListener("click", () => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "expense plan-balance-row";
+          row.addEventListener("click", () => {
             selectedPersonKey = group.key;
             renderPeople();
           });
-          left.appendChild(nameBtn);
+          const left = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "expense-title";
+          title.textContent = group.name;
+          left.appendChild(title);
           const right = document.createElement("div");
-          right.className = "expense-right";
+          right.className = "plan-balance-end";
           const balance = document.createElement("div");
           balance.className = "amount";
           renderBalance(balance, group.balance);
-          right.appendChild(balance);
+          const chevron = document.createElement("span");
+          chevron.className = "plan-balance-chevron";
+          chevron.setAttribute("aria-hidden", "true");
+          chevron.textContent = "›";
+          right.append(balance, chevron);
           row.append(left, right);
           fragment.appendChild(row);
         });
