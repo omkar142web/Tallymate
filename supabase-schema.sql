@@ -15,6 +15,7 @@ CREATE TABLE public.expenses (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL,
   title text NOT NULL CHECK (char_length(TRIM(BOTH FROM title)) >= 1 AND char_length(TRIM(BOTH FROM title)) <= 120),
+  category text,
   amount numeric NOT NULL CHECK (amount > 0::numeric),
   date date NOT NULL,
   created_at timestamp with time zone NOT NULL DEFAULT now(),

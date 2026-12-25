@@ -10,7 +10,7 @@
 - `supabase-schema.sql`: reference copy of the DB schema
 
 ## Database
-- `expenses`: id (uuid), user_id, title, amount, date, created_at
+- `expenses`: id (uuid), user_id, title, category (nullable), amount, date, created_at
 - `person_txns`: id (bigint), user_id, person, type (lent | borrowed | got_back | paid_back), amount, date, note
 - `tasks`: legacy, unused
 
@@ -27,8 +27,8 @@
 
 ## Done
 - Auth: log in, sign up, log out, Enter to log in
-- Expenses: add, edit, delete, total
-- People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay
+- Expenses: add, edit, delete, total, optional category with custom suggestions
+- People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay, search/filter, settle up, share reminder
 - Admin: create, list, set password, delete
 - Dark responsive UI, custom scrollbars
 

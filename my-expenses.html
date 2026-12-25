@@ -37,12 +37,13 @@
       border-radius: 8px; padding: 11px 12px; outline: none; font: inherit;
     }
     input:focus, select:focus { border-color: var(--accent); }
-    .person-suggest-wrap { position: relative; }
+    .person-suggest-wrap, .category-suggest-wrap { position: relative; }
     .person-suggest {
       position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
       background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
       padding: 4px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
     }
+    .category-suggest { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
     .person-suggest-item {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       padding: 9px 10px; border-radius: 6px; cursor: pointer;
@@ -99,6 +100,7 @@
     .expense-title { font-weight: 650; overflow-wrap: anywhere; }
     .expense-note { color: var(--text); font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; }
     .expense-date { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .expense-category { color: var(--accent); }
     .expense-right { text-align: right; flex-shrink: 0; }
     .amount { font-weight: 700; margin-bottom: 7px; }
     .money-owed { color: var(--success); }
@@ -107,6 +109,11 @@
     .money-settled { color: var(--muted); }
     .small-actions { display: flex; justify-content: flex-end; gap: 6px; }
     .small-actions button { font-size: 12px; padding: 5px 9px; }
+    .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+    .modal-actions button { font-size: 12px; padding: 6px 10px; }
+    .people-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 14px; }
+    .people-filters input, .people-filters select { min-width: 0; }
+    .people-filters select { width: auto; min-width: 132px; }
     .empty { color: var(--muted); padding: 16px 0; }
     dialog {
       width: min(520px, 92%); max-height: 80vh; overflow: auto;
@@ -145,6 +152,7 @@
     .expense button { max-width: 100%; }
     @media (max-width: 600px) {
       #personModal { padding: 16px; }
+      .modal-actions { justify-content: flex-start; }
     }
     @media (max-width: 360px) {
       .auth-actions { grid-template-columns: 1fr; }
@@ -234,6 +242,11 @@
               <label for="expenseDate">Date</label>
               <input id="expenseDate" type="date" required />
             </div>
+            <div class="full category-suggest-wrap">
+              <label for="category">Category (optional)</label>
+              <input id="category" autocomplete="off" maxlength="60" placeholder="e.g. Food" />
+              <div id="categorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+            </div>
           </div>
           <div class="actions">
             <button id="saveBtn" type="submit">Add expense</button>
@@ -285,6 +298,15 @@
           </div>
         </form>
         <p id="peopleStatus" class="status" role="status"></p>
+        <div class="people-filters">
+          <input id="personSearch" type="search" autocomplete="off" placeholder="Search by name" aria-label="Search people" />
+          <select id="personFilter" aria-label="Filter people">
+            <option value="all">All</option>
+            <option value="owes">Owes you</option>
+            <option value="owe">You owe</option>
+            <option value="settled">Settled</option>
+          </select>
+        </div>
         <div id="personList"><div class="empty">Loading people…</div></div>
       </section>
     </section>
@@ -308,10 +330,14 @@
     let editingPersonKey = null;
     let personSuggestItems = [];
     let personSuggestIndex = -1;
+    let categorySuggestItems = [];
+    let categorySuggestIndex = -1;
+    let usedCategories = [];
     const PERSON_PAGE_SIZE = 1000;
     const MAX_PERSON_SUGGESTIONS = 5;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
     const PERSON_TYPE_MONEY_CLASSES = { lent: "money-owed", borrowed: "money-owe", got_back: "money-repaid", paid_back: "money-repaid" };
+    const DEFAULT_CATEGORIES = ["Food", "Travel", "College", "Shopping", "Bills", "Other"];
 
     $("expenseDate").value = new Date().toLocaleDateString("en-CA");
     $("personDate").value = new Date().toLocaleDateString("en-CA");
@@ -338,6 +364,7 @@
     function showLoggedOut() {
       currentUser = null;
       editingId = null;
+      usedCategories = [];
       document.body.classList.add("logged-out");
       $("authPanel").classList.remove("hidden");
       $("appPanel").classList.add("hidden");
@@ -396,9 +423,10 @@
 
     async function loadExpenses() {
       if (!currentUser) return;
+      usedCategories = [];
       $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
       const { data, error } = await db.from("expenses")
-        .select("id, title, amount, date")
+        .select("id, title, amount, date, category")
         .eq("user_id", currentUser.id)
         .order("date", { ascending: false })
         .order("created_at", { ascending: false });
@@ -408,6 +436,18 @@
         return;
       }
       const expenses = data || [];
+      const seenCategories = new Set(DEFAULT_CATEGORIES.map((name) => name.toLowerCase()));
+      const ownCategories = [];
+      expenses.forEach((item) => {
+        const value = item.category == null ? "" : String(item.category).trim();
+        if (!value) return;
+        const key = value.toLowerCase();
+        if (seenCategories.has(key)) return;
+        seenCategories.add(key);
+        ownCategories.push(value);
+      });
+      ownCategories.sort((a, b) => a.localeCompare(b));
+      usedCategories = ownCategories;
       const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
       $("total").textContent = formatMoney(total);
       if (!expenses.length) {
@@ -425,6 +465,14 @@
         const date = document.createElement("div");
         date.className = "expense-date";
         date.textContent = new Date(item.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+        const categoryValue = item.category == null ? "" : String(item.category).trim();
+        if (categoryValue) {
+          date.append(" · ");
+          const category = document.createElement("span");
+          category.className = "expense-category";
+          category.textContent = categoryValue;
+          date.appendChild(category);
+        }
         left.append(title, date);
 
         const right = document.createElement("div");
@@ -463,6 +511,7 @@
       $("title").value = item.title;
       $("amount").value = item.amount;
       $("expenseDate").value = item.date;
+      $("category").value = item.category == null ? "" : String(item.category).trim();
       $("formHeading").textContent = "Edit expense";
       $("saveBtn").textContent = "Save changes";
       $("cancelEditBtn").classList.remove("hidden");
@@ -477,12 +526,13 @@
       const title = $("title").value.trim();
       const amount = Number($("amount").value);
       const date = $("expenseDate").value;
+      const categoryText = $("category").value.trim();
       if (!title || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("appStatus", "Enter a title, a positive amount, and a date.", true);
       }
       $("saveBtn").disabled = true;
       setStatus("appStatus", editingId ? "Saving changes…" : "Adding expense…");
-      const payload = { title, amount, date };
+      const payload = { title, amount, date, category: categoryText || null };
       let result;
       if (editingId) {
         result = await db.from("expenses").update(payload).eq("id", editingId).eq("user_id", currentUser.id);
@@ -510,6 +560,101 @@
       }
     }
 
+    function allCategoryOptions() {
+      return [...DEFAULT_CATEGORIES, ...usedCategories];
+    }
+
+    function hideCategorySuggest() {
+      const list = $("categorySuggest");
+      list.classList.add("hidden");
+      list.replaceChildren();
+      categorySuggestItems = [];
+      categorySuggestIndex = -1;
+    }
+
+    function selectCategorySuggestion(name) {
+      $("category").value = name;
+      hideCategorySuggest();
+    }
+
+    function updateCategorySuggestHighlight() {
+      categorySuggestItems.forEach((item, index) => {
+        const active = index === categorySuggestIndex;
+        item.element.classList.toggle("active", active);
+        item.element.setAttribute("aria-selected", active ? "true" : "false");
+        if (active && typeof item.element.scrollIntoView === "function") {
+          item.element.scrollIntoView({ block: "nearest" });
+        }
+      });
+    }
+
+    function showCategorySuggest() {
+      const query = $("category").value.trim().toLowerCase();
+      const options = allCategoryOptions().filter((name) => !query || name.toLowerCase().includes(query));
+
+      hideCategorySuggest();
+      if (!options.length) return;
+
+      if (query) {
+        const exactIndex = options.findIndex((name) => name.toLowerCase() === query);
+        categorySuggestIndex = exactIndex >= 0 ? exactIndex : 0;
+      }
+
+      const fragment = document.createDocumentFragment();
+      options.forEach((name) => {
+        const item = document.createElement("div");
+        item.className = "person-suggest-item";
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+
+        const label = document.createElement("span");
+        label.className = "person-suggest-name";
+        label.textContent = name;
+
+        item.appendChild(label);
+        item.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          selectCategorySuggestion(name);
+        });
+        categorySuggestItems.push({ name, element: item });
+        fragment.appendChild(item);
+      });
+
+      const list = $("categorySuggest");
+      list.replaceChildren(fragment);
+      list.classList.remove("hidden");
+      updateCategorySuggestHighlight();
+    }
+
+    $("category").addEventListener("focus", showCategorySuggest);
+    $("category").addEventListener("input", showCategorySuggest);
+    $("category").addEventListener("blur", hideCategorySuggest);
+    $("category").addEventListener("keydown", (event) => {
+      const list = $("categorySuggest");
+      if (list.classList.contains("hidden")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hideCategorySuggest();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (!categorySuggestItems.length) return;
+        event.preventDefault();
+        if (event.key === "ArrowDown") {
+          categorySuggestIndex = (categorySuggestIndex + 1) % categorySuggestItems.length;
+        } else {
+          categorySuggestIndex = categorySuggestIndex <= 0 ? categorySuggestItems.length - 1 : categorySuggestIndex - 1;
+        }
+        updateCategorySuggestHighlight();
+        return;
+      }
+      if (event.key === "Enter" && categorySuggestIndex >= 0 && categorySuggestItems[categorySuggestIndex]) {
+        event.preventDefault();
+        selectCategorySuggestion(categorySuggestItems[categorySuggestIndex].name);
+      }
+    });
+    $("expenseForm").addEventListener("reset", hideCategorySuggest);
+
     function personKey(name) {
       return String(name || "").trim().toLowerCase();
     }
@@ -526,6 +671,8 @@
     function clearPeople() {
       personTxns = [];
       selectedPersonKey = null;
+      $("personSearch").value = "";
+      $("personFilter").value = "all";
       setPeopleSummaryPending();
       const modal = $("personModal");
       if (modal.open) modal.close();
@@ -708,6 +855,43 @@
       $("personList").replaceChildren(empty);
     }
 
+    async function settleUpPerson(key, button) {
+      if (!currentUser) return;
+      const group = groupPeople().get(key);
+      if (!group) return;
+      const rounded = Math.round(group.balance * 100) / 100;
+      if (rounded === 0) return;
+      const type = rounded > 0 ? "got_back" : "paid_back";
+      const amount = Math.abs(rounded);
+      if (!confirm(`Settle up with ${group.name} for ${formatMoney(amount)}?`)) return;
+      button.disabled = true;
+      setStatus("personModalStatus", "Settling up…");
+      const { error } = await db.from("person_txns").insert({
+        user_id: currentUser.id,
+        person: group.name,
+        type,
+        amount,
+        date: new Date().toLocaleDateString("en-CA"),
+        note: "Settled up",
+      });
+      if (error) {
+        button.disabled = false;
+        setStatus("personModalStatus", error.message, true);
+        return;
+      }
+      setStatus("peopleStatus", "Settled up.");
+      await loadPeople();
+    }
+
+    function shareReminder(key) {
+      const group = groupPeople().get(key);
+      if (!group) return;
+      const rounded = Math.round(group.balance * 100) / 100;
+      if (rounded <= 0) return;
+      const message = `Hi ${group.name}, a reminder: you owe me ${formatMoney(rounded)}.`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    }
+
     function renderPersonDetail(key) {
       const groups = groupPeople();
       const group = groups.get(key);
@@ -724,12 +908,33 @@
       balance.className = "expense-date";
       if (group) renderBalance(balance, group.balance);
       info.append(name, balance);
+      const headActions = document.createElement("div");
+      headActions.className = "modal-actions";
+      if (group) {
+        const rounded = Math.round(group.balance * 100) / 100;
+        if (rounded !== 0) {
+          const settle = document.createElement("button");
+          settle.type = "button";
+          settle.textContent = "Settle up";
+          settle.addEventListener("click", () => settleUpPerson(key, settle));
+          headActions.appendChild(settle);
+        }
+        if (rounded > 0) {
+          const share = document.createElement("button");
+          share.type = "button";
+          share.className = "secondary";
+          share.textContent = "Share reminder";
+          share.addEventListener("click", () => shareReminder(key));
+          headActions.appendChild(share);
+        }
+      }
       const close = document.createElement("button");
       close.type = "button";
       close.className = "secondary";
       close.textContent = "Close";
       close.addEventListener("click", () => $("personModal").close());
-      head.append(info, close);
+      headActions.appendChild(close);
+      head.append(info, headActions);
       fragment.appendChild(head);
 
       const status = document.createElement("p");
@@ -787,12 +992,24 @@
 
     function renderPeople() {
       const groups = [...groupPeople().values()].sort((a, b) => a.name.localeCompare(b.name));
+      const query = $("personSearch").value.trim().toLowerCase();
+      const filter = $("personFilter").value;
+      const filteredGroups = groups.filter((group) => {
+        if (query && !group.name.toLowerCase().includes(query)) return false;
+        const rounded = Math.round(group.balance * 100) / 100;
+        if (filter === "owes") return rounded > 0;
+        if (filter === "owe") return rounded < 0;
+        if (filter === "settled") return rounded === 0;
+        return true;
+      });
 
       if (!groups.length) {
         renderPersonMessage("No people yet. Add a transaction above.");
+      } else if (!filteredGroups.length) {
+        renderPersonMessage("No matches");
       } else {
         const fragment = document.createDocumentFragment();
-        groups.forEach((group) => {
+        filteredGroups.forEach((group) => {
           const row = document.createElement("div");
           row.className = "expense";
           const left = document.createElement("div");
@@ -826,6 +1043,9 @@
         }
       }
     }
+
+    $("personSearch").addEventListener("input", renderPeople);
+    $("personFilter").addEventListener("change", renderPeople);
 
     async function loadPeople() {
       if (!currentUser) return;
