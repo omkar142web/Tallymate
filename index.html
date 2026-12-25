@@ -398,16 +398,16 @@
       <section id="tripsView" class="view hidden">
         <section id="tripListView">
           <section class="panel form-panel">
-            <button id="tripFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="tripFormPanel">New trip</button>
+            <button id="tripFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="tripFormPanel">New plan</button>
             <div id="tripFormPanel" class="collapsible" inert>
               <div class="collapsible-inner">
                 <div class="collapsible-content">
-                  <h2>Trip details</h2>
+                  <h2>Plan details</h2>
                   <form id="tripForm">
                     <div class="form-grid">
                       <div class="full">
-                        <label for="tripName">Trip name</label>
-                        <input id="tripName" maxlength="60" placeholder="e.g. Goa trip" required />
+                        <label for="tripName">Plan name</label>
+                        <input id="tripName" maxlength="60" placeholder="e.g. Goa trip, birthday party" required />
                       </div>
                       <div class="full">
                         <label>Members</label>
@@ -420,7 +420,7 @@
                       </div>
                     </div>
                     <div class="actions">
-                      <button id="tripSaveBtn" type="submit">Create trip</button>
+                      <button id="tripSaveBtn" type="submit">Create plan</button>
                     </div>
                   </form>
                 </div>
@@ -430,8 +430,8 @@
           </section>
 
           <section class="panel">
-            <h2>Your trips</h2>
-            <div id="tripList"><div class="empty">Loading trips…</div></div>
+            <h2>Your plans</h2>
+            <div id="tripList"><div class="empty">Loading plans…</div></div>
           </section>
         </section>
 
@@ -443,8 +443,8 @@
             </div>
             <div class="actions trip-detail-actions">
               <button id="tripSettleAllBtn" type="button" class="hidden">Settle up</button>
-              <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripEditPanel">Edit trip</button>
-              <button id="tripDeleteToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripDeletePanel">Delete trip</button>
+              <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripEditPanel">Edit plan</button>
+              <button id="tripDeleteToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripDeletePanel">Delete plan</button>
             </div>
             <div id="tripEditPanel" class="collapsible" inert>
               <div class="collapsible-inner">
@@ -452,7 +452,7 @@
                   <form id="tripEditForm">
                     <div class="form-grid">
                       <div class="full">
-                        <label for="tripEditName">Trip name</label>
+                        <label for="tripEditName">Plan name</label>
                         <input id="tripEditName" maxlength="60" required />
                       </div>
                       <div class="full">
@@ -478,10 +478,10 @@
               <div class="collapsible-inner">
                 <div class="collapsible-content">
                   <form id="tripDeleteForm">
-                    <label for="tripDeleteName">Type the trip name to confirm deletion</label>
+                    <label for="tripDeleteName">Type the plan name to confirm deletion</label>
                     <input id="tripDeleteName" autocomplete="off" maxlength="60" />
                     <div class="actions">
-                      <button id="tripDeleteConfirmBtn" type="submit" class="danger" disabled>Delete trip</button>
+                      <button id="tripDeleteConfirmBtn" type="submit" class="danger" disabled>Delete plan</button>
                       <button id="tripDeleteCancelBtn" type="button" class="secondary">Cancel</button>
                     </div>
                   </form>
@@ -580,7 +580,7 @@
         <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path>
         <path d="M4 12h16"></path>
       </svg>
-      <span>Trips</span>
+      <span>Plans</span>
     </button>
   </nav>
 
@@ -1710,7 +1710,7 @@
       if (members.some((member) => member.toLowerCase() === name.toLowerCase())) {
         return setStatus(statusId, "That member is already added.", true), false;
       }
-      if (members.length >= TRIP_MAX_MEMBERS) return setStatus(statusId, "A trip can have at most 20 members.", true), false;
+      if (members.length >= TRIP_MAX_MEMBERS) return setStatus(statusId, "A plan can have at most 20 members.", true), false;
       members.push(name);
       input.value = "";
       setStatus(statusId, "");
@@ -1720,7 +1720,7 @@
     }
 
     function setTripFormOpen(open) {
-      setPanelOpen("tripFormPanel", "tripFormToggle", "New trip", open);
+      setPanelOpen("tripFormPanel", "tripFormToggle", "New plan", open);
     }
 
     function setTripEntryPanelOpen(open) {
@@ -1728,11 +1728,11 @@
     }
 
     function setTripEditPanelOpen(open) {
-      setPanelOpen("tripEditPanel", "tripEditToggle", "Edit trip", open);
+      setPanelOpen("tripEditPanel", "tripEditToggle", "Edit plan", open);
     }
 
     function setTripDeletePanelOpen(open) {
-      setPanelOpen("tripDeletePanel", "tripDeleteToggle", "Delete trip", open);
+      setPanelOpen("tripDeletePanel", "tripDeleteToggle", "Delete plan", open);
     }
 
     function renderTripMessage(containerId, message) {
@@ -1888,7 +1888,7 @@
 
     function renderTripList() {
       if (!trips.length) {
-        renderTripMessage("tripList", "No trips yet. Add your first trip above.");
+        renderTripMessage("tripList", "No plans yet. Add your first plan above.");
         return;
       }
       const fragment = document.createDocumentFragment();
@@ -2111,7 +2111,7 @@
       if (!currentUser) return;
       const uid = currentUser.id;
       tripCategories = [];
-      if (selectedTripId === null) renderTripMessage("tripList", "Loading trips…");
+      if (selectedTripId === null) renderTripMessage("tripList", "Loading plans…");
       const [tripsResult, entriesResult] = await Promise.all([
         fetchAllUserRows("trips", "id, name, members, created_at", [["created_at", { ascending: false }], ["id", { ascending: false }]]),
         fetchAllUserRows("trip_entries", "id, trip_id, kind, title, amount, paid_by, split_among, date, category, created_at", [["date", { ascending: false }], ["id", { ascending: false }]])
@@ -2126,7 +2126,7 @@
         resetTripDetailState(null);
         $("tripDetailView").classList.add("hidden");
         $("tripListView").classList.remove("hidden");
-        renderTripMessage("tripList", "Could not load trips.");
+        renderTripMessage("tripList", "Could not load plans.");
         setStatus("tripsStatus", error.message, true);
         return;
       }
@@ -2360,14 +2360,14 @@
       const user = currentUser;
       if (!user) return;
       const name = $("tripName").value.trim();
-      if (!name) return setStatus("tripsStatus", "Enter a trip name.", true);
-      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripsStatus", "Trip names can be at most 60 characters.", true);
+      if (!name) return setStatus("tripsStatus", "Enter a plan name.", true);
+      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripsStatus", "Plan names can be at most 60 characters.", true);
       const members = ["You", ...tripFormMembers.filter((member) => member.toLowerCase() !== "you")];
       if (members.length < 2) return setStatus("tripsStatus", "Add at least one other member.", true);
-      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripsStatus", "A trip can have at most 20 members.", true);
+      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripsStatus", "A plan can have at most 20 members.", true);
       const uid = user.id;
       $("tripSaveBtn").disabled = true;
-      setStatus("tripsStatus", "Creating trip…");
+      setStatus("tripsStatus", "Creating plan…");
       const { error } = await db.from("trips").insert({ user_id: uid, name, members });
       if (!currentUser || currentUser.id !== uid) return;
       $("tripSaveBtn").disabled = false;
@@ -2377,7 +2377,7 @@
       }
       resetNewTripForm();
       setTripFormOpen(false);
-      setStatus("tripsStatus", "Trip created.");
+      setStatus("tripsStatus", "Plan created.");
       await loadTrips();
     });
 
@@ -2410,11 +2410,11 @@
       const trip = getSelectedTrip();
       if (!user || !trip) return;
       const name = $("tripEditName").value.trim();
-      if (!name) return setStatus("tripDetailStatus", "Enter a trip name.", true);
-      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripDetailStatus", "Trip names can be at most 60 characters.", true);
+      if (!name) return setStatus("tripDetailStatus", "Enter a plan name.", true);
+      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripDetailStatus", "Plan names can be at most 60 characters.", true);
       const members = ["You", ...tripEditMembers.filter((member) => member.toLowerCase() !== "you")];
-      if (members.length < 2) return setStatus("tripDetailStatus", "A trip must have at least 2 members.", true);
-      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripDetailStatus", "A trip can have at most 20 members.", true);
+      if (members.length < 2) return setStatus("tripDetailStatus", "A plan must have at least 2 members.", true);
+      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripDetailStatus", "A plan can have at most 20 members.", true);
       const missingLocked = [...tripEditLockedKeys].some((key) => !members.some((member) => member.toLowerCase() === key));
       if (missingLocked) return setStatus("tripDetailStatus", "Members with entries cannot be removed.", true);
       const uid = user.id;
@@ -2429,7 +2429,7 @@
       }
       resetTripEditForm();
       setTripEditPanelOpen(false);
-      setStatus("tripDetailStatus", "Trip updated.");
+      setStatus("tripDetailStatus", "Plan updated.");
       await loadTrips();
       if (!currentUser || currentUser.id !== uid) return;
       resetTripEntryForm(getSelectedTrip());
@@ -2455,13 +2455,13 @@
       const trip = getSelectedTrip();
       if (!user || !trip) return;
       if ($("tripDeleteName").value.trim() !== trip.name) {
-        setStatus("tripDetailStatus", "Type the trip name exactly to delete it.", true);
+        setStatus("tripDetailStatus", "Type the plan name exactly to delete it.", true);
         return;
       }
       const uid = user.id;
       tripDeleteSaving = true;
       $("tripDeleteConfirmBtn").disabled = true;
-      setStatus("tripDetailStatus", "Deleting trip…");
+      setStatus("tripDetailStatus", "Deleting plan…");
       const { error } = await db.from("trips").delete().eq("id", trip.id).eq("user_id", uid);
       if (!currentUser || currentUser.id !== uid) return;
       tripDeleteSaving = false;
@@ -2475,7 +2475,7 @@
       resetTripDetailState(null);
       $("tripDetailView").classList.add("hidden");
       $("tripListView").classList.remove("hidden");
-      setStatus("tripsStatus", "Trip deleted.");
+      setStatus("tripsStatus", "Plan deleted.");
       await loadTrips();
     });
 
