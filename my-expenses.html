@@ -24,11 +24,18 @@
       font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     .wrap { width: min(900px, 92%); margin: 38px auto; }
+    body:not(.logged-out) .wrap { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
     header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
     h1 { font-size: 27px; margin: 0; letter-spacing: -.6px; }
     .sub { color: var(--muted); margin-top: 4px; font-size: 13px; }
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
     h2 { font-size: 17px; margin: 0 0 16px; }
+    .form-toggle { width: 100%; }
+    .collapsible { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 200ms ease; }
+    .collapsible.is-open { grid-template-rows: 1fr; }
+    .collapsible-inner { min-height: 0; overflow: hidden; }
+    .collapsible.is-open.is-overflow-visible .collapsible-inner { overflow: visible; }
+    .collapsible-content { padding-top: 18px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .form-grid .full { grid-column: 1 / -1; }
     label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
@@ -160,6 +167,25 @@
     @media (max-width: 360px) {
       .auth-actions { grid-template-columns: 1fr; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .collapsible { transition: none; }
+    }
+    .bottom-bar {
+      position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
+      width: 100%; max-width: 900px; z-index: 40; display: flex; align-items: stretch;
+      min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+      padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      background: var(--panel); border: 1px solid var(--border); border-bottom: 0;
+      border-radius: 14px 14px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, .28);
+    }
+    .bottom-bar button {
+      flex: 1; min-height: 56px; padding: 6px 4px; border-radius: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+    }
+    .bottom-bar button[aria-current="page"] { color: var(--accent); }
+    .bottom-bar svg { width: 20px; height: 20px; }
+    .logged-out .bottom-bar { display: none; }
   </style>
 </head>
 <body class="logged-out">
@@ -214,111 +240,170 @@
     </section>
 
     <section id="appPanel" class="hidden">
-      <section class="panel summary">
-        <div>
-          <div class="total-label">Total expenses</div>
-          <div id="total" class="total">₹0.00</div>
-        </div>
-        <div>
-          <div class="total-label">To receive</div>
-          <div id="toReceive" class="total money-owed">—</div>
-        </div>
-        <div>
-          <div class="total-label">To pay</div>
-          <div id="toPay" class="total money-owe">—</div>
-        </div>
+      <section id="expensesView" class="view">
+        <section class="panel summary">
+          <div>
+            <div class="total-label">Total expenses</div>
+            <div id="total" class="total">₹0.00</div>
+          </div>
+        </section>
+
+        <section class="panel form-panel">
+          <button id="expenseFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="expenseFormPanel">Add expense</button>
+          <div id="expenseFormPanel" class="collapsible" inert>
+            <div class="collapsible-inner">
+              <div class="collapsible-content">
+                <h2 id="formHeading">Add expense</h2>
+                <form id="expenseForm">
+                  <div class="form-grid">
+                    <div class="full">
+                      <label for="title">Expense title</label>
+                      <input id="title" maxlength="120" placeholder="e.g. Lunch" required />
+                    </div>
+                    <div>
+                      <label for="amount">Amount (₹)</label>
+                      <input id="amount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                    </div>
+                    <div>
+                      <label for="expenseDate">Date</label>
+                      <input id="expenseDate" type="date" required />
+                    </div>
+                    <div class="full category-suggest-wrap">
+                      <label for="category">Category (optional)</label>
+                      <input id="category" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
+                      <div id="categorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button id="saveBtn" type="submit">Add expense</button>
+                    <button id="cancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+          <p id="appStatus" class="status" role="status"></p>
+        </section>
+
+        <section class="panel">
+          <h2>Recent expenses</h2>
+          <div id="expenseList"><div class="empty">Loading expenses…</div></div>
+        </section>
       </section>
 
-      <section class="panel">
-        <h2 id="formHeading">Add expense</h2>
-        <form id="expenseForm">
-          <div class="form-grid">
-            <div class="full">
-              <label for="title">Expense title</label>
-              <input id="title" maxlength="120" placeholder="e.g. Lunch" required />
-            </div>
-            <div>
-              <label for="amount">Amount (₹)</label>
-              <input id="amount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
-            </div>
-            <div>
-              <label for="expenseDate">Date</label>
-              <input id="expenseDate" type="date" required />
-            </div>
-            <div class="full category-suggest-wrap">
-              <label for="category">Category (optional)</label>
-              <input id="category" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
-              <div id="categorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+      <section id="peopleView" class="view hidden">
+        <section class="panel summary">
+          <div>
+            <div class="total-label">To receive</div>
+            <div id="toReceive" class="total money-owed">—</div>
+          </div>
+          <div>
+            <div class="total-label">To pay</div>
+            <div id="toPay" class="total money-owe">—</div>
+          </div>
+        </section>
+
+        <section class="panel form-panel">
+          <button id="personFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="personFormPanel">Add transaction</button>
+          <div id="personFormPanel" class="collapsible" inert>
+            <div class="collapsible-inner">
+              <div class="collapsible-content">
+                <form id="personForm">
+                  <div class="form-grid">
+                    <div class="person-suggest-wrap">
+                      <label for="personName">Person</label>
+                      <input id="personName" autocomplete="off" maxlength="120" placeholder="e.g. Ravi" required />
+                      <div id="personSuggest" class="person-suggest hidden" role="listbox"></div>
+                    </div>
+                    <div>
+                      <label for="personType">Type</label>
+                      <select id="personType" required>
+                        <option value="lent">Lent</option>
+                        <option value="borrowed">Borrowed</option>
+                        <option value="got_back">Got back</option>
+                        <option value="paid_back">Paid back</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label for="personAmount">Amount (₹)</label>
+                      <input id="personAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                    </div>
+                    <div>
+                      <label for="personDate">Date</label>
+                      <input id="personDate" type="date" required />
+                    </div>
+                    <div class="full category-suggest-wrap">
+                      <label for="personCategory">Category (optional)</label>
+                      <input id="personCategory" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
+                      <div id="personCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+                    </div>
+                    <div class="full">
+                      <label for="personNote">Note (optional)</label>
+                      <input id="personNote" maxlength="500" placeholder="e.g. Dinner split" />
+                    </div>
+                  </div>
+                  <div class="actions">
+                    <button id="personSaveBtn" type="submit">Add transaction</button>
+                    <button id="personCancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
-          <div class="actions">
-            <button id="saveBtn" type="submit">Add expense</button>
-            <button id="cancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
+          <p id="peopleStatus" class="status" role="status"></p>
+        </section>
+
+        <section class="panel">
+          <h2>People</h2>
+          <div class="people-filters">
+            <input id="personSearch" type="search" autocomplete="off" placeholder="Search by name" aria-label="Search people" />
+            <select id="personFilter" aria-label="Filter people">
+              <option value="all">All</option>
+              <option value="owes">Owes you</option>
+              <option value="owe">You owe</option>
+              <option value="settled">Settled</option>
+            </select>
           </div>
-        </form>
-        <p id="appStatus" class="status" role="status"></p>
+          <div id="personList"><div class="empty">Loading people…</div></div>
+        </section>
       </section>
 
-      <section class="panel">
-        <h2>Recent expenses</h2>
-        <div id="expenseList"><div class="empty">Loading expenses…</div></div>
-      </section>
-
-      <section class="panel">
-        <h2>People</h2>
-        <form id="personForm">
-          <div class="form-grid">
-            <div class="person-suggest-wrap">
-              <label for="personName">Person</label>
-              <input id="personName" autocomplete="off" maxlength="120" placeholder="e.g. Ravi" required />
-              <div id="personSuggest" class="person-suggest hidden" role="listbox"></div>
-            </div>
-            <div>
-              <label for="personType">Type</label>
-              <select id="personType" required>
-                <option value="lent">Lent</option>
-                <option value="borrowed">Borrowed</option>
-                <option value="got_back">Got back</option>
-                <option value="paid_back">Paid back</option>
-              </select>
-            </div>
-            <div>
-              <label for="personAmount">Amount (₹)</label>
-              <input id="personAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
-            </div>
-            <div>
-              <label for="personDate">Date</label>
-              <input id="personDate" type="date" required />
-            </div>
-            <div class="full category-suggest-wrap">
-              <label for="personCategory">Category (optional)</label>
-              <input id="personCategory" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
-              <div id="personCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
-            </div>
-            <div class="full">
-              <label for="personNote">Note (optional)</label>
-              <input id="personNote" maxlength="500" placeholder="e.g. Dinner split" />
-            </div>
-          </div>
-          <div class="actions">
-            <button id="personSaveBtn" type="submit">Add transaction</button>
-            <button id="personCancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
-          </div>
-        </form>
-        <p id="peopleStatus" class="status" role="status"></p>
-        <div class="people-filters">
-          <input id="personSearch" type="search" autocomplete="off" placeholder="Search by name" aria-label="Search people" />
-          <select id="personFilter" aria-label="Filter people">
-            <option value="all">All</option>
-            <option value="owes">Owes you</option>
-            <option value="owe">You owe</option>
-            <option value="settled">Settled</option>
-          </select>
-        </div>
-        <div id="personList"><div class="empty">Loading people…</div></div>
+      <section id="tripsView" class="view hidden">
+        <section class="panel">
+          <h2>Trips</h2>
+          <p class="empty">Coming soon</p>
+        </section>
       </section>
     </section>
   </main>
+
+  <nav id="bottomBar" class="bottom-bar" aria-label="Main views">
+    <button type="button" data-view="expenses" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"></path>
+        <path d="M9 8h6"></path>
+        <path d="M9 12h6"></path>
+      </svg>
+      <span>Expenses</span>
+    </button>
+    <button type="button" data-view="people">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="8" r="3"></circle>
+        <path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"></path>
+        <path d="M16 11a3 3 0 0 0 0-6"></path>
+        <path d="M17 15c2.5.4 4 2.1 4 5"></path>
+      </svg>
+      <span>People</span>
+    </button>
+    <button type="button" data-view="trips">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="7" width="16" height="12" rx="2"></rect>
+        <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path>
+        <path d="M4 12h16"></path>
+      </svg>
+      <span>Trips</span>
+    </button>
+  </nav>
 
   <dialog id="personModal"></dialog>
 
@@ -330,6 +415,7 @@
     const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const $ = (id) => document.getElementById(id);
+    let activeView = "expenses";
     let currentUser = null;
     let editingId = null;
     let personTxns = [];
@@ -358,12 +444,97 @@
       return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value));
     }
 
+    const VIEW_IDS = { expenses: "expensesView", people: "peopleView", trips: "tripsView" };
+
+    function switchView(view) {
+      if (!VIEW_IDS[view]) view = "expenses";
+      activeView = view;
+      Object.entries(VIEW_IDS).forEach(([name, id]) => {
+        $(id).classList.toggle("hidden", name !== view);
+      });
+      document.querySelectorAll("#bottomBar [data-view]").forEach((button) => {
+        if (button.dataset.view === view) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+    }
+
+    function prefersReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    const panelTimers = new WeakMap();
+
+    function setPanelOpen(panelId, toggleId, closedLabel, open) {
+      const panel = $(panelId);
+      const toggle = $(toggleId);
+      clearTimeout(panelTimers.get(panel));
+      if (open) {
+        panel.removeAttribute("inert");
+        panel.classList.add("is-open");
+        toggle.setAttribute("aria-expanded", "true");
+        toggle.textContent = "Close";
+        if (prefersReducedMotion()) {
+          panel.classList.add("is-overflow-visible");
+        } else {
+          panelTimers.set(panel, setTimeout(() => {
+            if (panel.classList.contains("is-open")) panel.classList.add("is-overflow-visible");
+          }, 220));
+        }
+      } else {
+        panel.classList.remove("is-open", "is-overflow-visible");
+        panel.setAttribute("inert", "");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.textContent = closedLabel;
+      }
+    }
+
+    function setExpensePanelOpen(open) {
+      setPanelOpen("expenseFormPanel", "expenseFormToggle", "Add expense", open);
+    }
+
+    function setPersonPanelOpen(open) {
+      setPanelOpen("personFormPanel", "personFormToggle", "Add transaction", open);
+    }
+
+    function scrollToFormPanel(panelId) {
+      const panel = $(panelId);
+      const section = panel.closest(".form-panel") || panel;
+      if (typeof section.scrollIntoView === "function") {
+        section.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+      }
+    }
+
+    $("expenseFormToggle").addEventListener("click", () => {
+      if ($("expenseFormPanel").classList.contains("is-open")) {
+        resetForm();
+        setExpensePanelOpen(false);
+      } else {
+        setExpensePanelOpen(true);
+        $("title").focus({ preventScroll: true });
+      }
+    });
+
+    $("personFormToggle").addEventListener("click", () => {
+      if ($("personFormPanel").classList.contains("is-open")) {
+        resetPersonForm();
+        setPersonPanelOpen(false);
+      } else {
+        setPersonPanelOpen(true);
+        $("personName").focus({ preventScroll: true });
+      }
+    });
+
+    document.querySelectorAll("#bottomBar [data-view]").forEach((button) => {
+      button.addEventListener("click", () => switchView(button.dataset.view));
+    });
+
     function showLoggedIn(user) {
       currentUser = user;
       document.body.classList.remove("logged-out");
       $("authPanel").classList.add("hidden");
       $("appPanel").classList.remove("hidden");
       $("logoutBtn").classList.remove("hidden");
+      switchView("expenses");
       loadExpenses();
       loadPeople();
     }
@@ -378,7 +549,11 @@
       $("appPanel").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       resetForm();
+      setExpensePanelOpen(false);
       clearPeople();
+      setPersonPanelOpen(false);
+      setStatus("appStatus", "");
+      switchView("expenses");
     }
 
     async function authAction(action) {
@@ -504,6 +679,7 @@
     }
 
     function startEdit(item) {
+      switchView("expenses");
       editingId = item.id;
       $("title").value = item.title;
       $("amount").value = item.amount;
@@ -512,10 +688,15 @@
       $("formHeading").textContent = "Edit expense";
       $("saveBtn").textContent = "Save changes";
       $("cancelEditBtn").classList.remove("hidden");
-      $("title").focus();
+      setExpensePanelOpen(true);
+      scrollToFormPanel("expenseFormPanel");
+      $("title").focus({ preventScroll: true });
     }
 
-    $("cancelEditBtn").addEventListener("click", resetForm);
+    $("cancelEditBtn").addEventListener("click", () => {
+      resetForm();
+      setExpensePanelOpen(false);
+    });
 
     $("expenseForm").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -543,6 +724,7 @@
       }
       const wasEditing = Boolean(editingId);
       resetForm();
+      setExpensePanelOpen(false);
       setStatus("appStatus", wasEditing ? "Expense updated." : "Expense added.");
       await loadExpenses();
     });
@@ -1136,6 +1318,7 @@
     }
 
     function startPersonAddEntry(key, name) {
+      switchView("people");
       resetPersonForm();
       $("personName").value = name;
       editingPersonKey = key;
@@ -1143,12 +1326,14 @@
       $("personCancelEditBtn").textContent = "Cancel";
       $("personCancelEditBtn").classList.remove("hidden");
       $("personModal").close();
+      setPersonPanelOpen(true);
       setStatus("peopleStatus", "");
-      $("personForm").scrollIntoView({ behavior: "smooth", block: "center" });
-      $("personType").focus();
+      scrollToFormPanel("personFormPanel");
+      $("personType").focus({ preventScroll: true });
     }
 
     function startPersonEdit(txn) {
+      switchView("people");
       editingPersonId = txn.id;
       editingPersonKey = personKey(txn.person);
       $("personName").value = String(txn.person).trim();
@@ -1158,16 +1343,19 @@
       $("personCategory").value = resolveCategory(txn.category);
       $("personNote").value = txn.note || "";
       $("personSaveBtn").textContent = "Save changes";
+      $("personCancelEditBtn").textContent = "Cancel edit";
       $("personCancelEditBtn").classList.remove("hidden");
       $("personModal").close();
+      setPersonPanelOpen(true);
       setStatus("peopleStatus", "");
-      $("personForm").scrollIntoView({ behavior: "smooth", block: "center" });
-      $("personName").focus();
+      scrollToFormPanel("personFormPanel");
+      $("personName").focus({ preventScroll: true });
     }
 
     function cancelPersonEdit() {
       const key = editingPersonKey;
       resetPersonForm();
+      setPersonPanelOpen(false);
       setStatus("peopleStatus", "");
       if (key && currentUser) {
         selectedPersonKey = key;
@@ -1231,6 +1419,7 @@
         return;
       }
       resetPersonForm();
+      setPersonPanelOpen(false);
       setStatus("peopleStatus", wasEditing ? "Transaction updated." : "Transaction added.");
       selectedPersonKey = reopenPerson ? savedKey : null;
       await loadPeople();
