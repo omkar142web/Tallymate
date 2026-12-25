@@ -26,6 +26,9 @@
     .wrap { width: min(900px, 92%); margin: 38px auto; }
     body:not(.logged-out) .wrap { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
     header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
+    header > div { flex: 1 1 auto; min-width: 0; }
+    header h1, header .sub { overflow-wrap: anywhere; }
+    #logoutBtn { flex: 0 0 auto; white-space: nowrap; min-height: 36px; padding: 5px 10px; display: inline-flex; align-items: center; justify-content: center; }
     h1 { font-size: 27px; margin: 0; letter-spacing: -.6px; }
     .sub { color: var(--muted); margin-top: 4px; font-size: 13px; }
     .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
