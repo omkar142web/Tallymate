@@ -41,3 +41,9 @@
 1. Verify RLS and policies on all tables
 2. Make `supabase-schema.sql` complete and runnable, with policies, indexes and the admin function
 3. Remove unused `.vscode/` and `supabase/functions/`; decide on `tasks`
+
+## Git branch
+- All work happens on the `redesign-ledger` branch.
+- Before editing, run `git branch --show-current`. If it isn't redesign-ledger, run `git switch redesign-ledger`. If switching fails, stop and ask me.
+- Never commit to, merge into or push `main` or `saved/sync-ui` unless I ask.
+- Push only to `origin redesign-ledger`.
