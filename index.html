@@ -1197,6 +1197,67 @@
     dialog::backdrop {
       background: rgba(0, 0, 0, .75);
     }
+
+dialog { --pad: 22px; border-top: 3px solid var(--accent); }
+dialog[open] { animation: modal-in 180ms ease-out; }
+dialog[open]::backdrop { animation: fade-in 180ms ease-out; }
+dialog::backdrop { backdrop-filter: blur(3px); }
+html:has(dialog[open]) { overflow: hidden; }
+@keyframes modal-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+#personModal .summary, #planMemberModal .summary {
+  position: sticky; top: calc(-1 * var(--pad)); z-index: 2;
+  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;
+  padding: var(--pad) var(--pad) 14px; background: var(--paper);
+}
+#personModal .modal-actions > button:last-child,
+#planMemberModal .modal-actions > button:last-child {
+  top: var(--pad); right: var(--pad);
+}
+
+#confirmModal { width: min(380px, calc(100% - 24px)); padding: 0; }
+.confirm-box { padding: var(--pad); }
+#confirmMessage { color: var(--muted); white-space: pre-line;
+  overflow-wrap: anywhere; margin: 0 0 20px; }
+#confirmError { color: var(--danger); white-space: pre-line;
+  overflow-wrap: anywhere; margin: 0 0 16px; }
+#confirmError:empty { display: none; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.confirm-actions button { min-height: 44px; border-width: 1px; }
+#confirmOk.is-danger { background: var(--danger);
+  border-color: var(--danger); color: #141414; }
+
+.loader { display: grid; place-items: center; padding: 28px 0; }
+.loader svg { width: 44px; height: 44px; animation: spin 0.8s linear infinite; }
+.loader circle { fill: none; stroke-width: 7; }
+.loader .track { stroke: currentColor; stroke-opacity: .12; }
+.loader .arc { stroke: currentColor; stroke-linecap: round;
+  stroke-dasharray: 66 264; }
+button.is-loading { position: relative; color: transparent !important;
+  opacity: 1; pointer-events: none; }
+button.is-loading::after { content: ""; position: absolute; inset: 0;
+  margin: auto; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid rgba(128,128,128,.45); border-top-color: #141414;
+  animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 600px) {
+  #personModal, #planMemberModal, #calcModal, #confirmModal {
+    --pad: 16px; margin: auto 0 0; width: 100%; max-width: none;
+    max-height: 88dvh; border-width: 3px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  #personModal, #planMemberModal {
+    padding: var(--pad) var(--pad)
+      calc(var(--pad) + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog[open]::backdrop { animation: none; }
+  .loader svg { animation-duration: 2s; }
+  button.is-loading::after { animation-duration: .8s; }
+}
   </style>
 </head>
 
@@ -1324,7 +1385,12 @@
         <section class="panel">
           <h2>Expense history</h2>
           <div id="expenseList">
-            <div class="empty">Loading expenses…</div>
+            <div class="loader" role="status" aria-label="Loading">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="track" cx="50" cy="50" r="42" />
+                <circle class="arc" cx="50" cy="50" r="42" />
+              </svg>
+            </div>
           </div>
         </section>
       </section>
@@ -1425,7 +1491,12 @@
             </select>
           </div>
           <div id="personList">
-            <div class="empty">Loading people…</div>
+            <div class="loader" role="status" aria-label="Loading">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="track" cx="50" cy="50" r="42" />
+                <circle class="arc" cx="50" cy="50" r="42" />
+              </svg>
+            </div>
           </div>
         </section>
       </section>
@@ -1469,7 +1540,12 @@
           <section class="panel">
             <h2>Your plans</h2>
             <div id="tripList">
-              <div class="empty">Loading plans…</div>
+              <div class="loader" role="status" aria-label="Loading">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="track" cx="50" cy="50" r="42" />
+                  <circle class="arc" cx="50" cy="50" r="42" />
+                </svg>
+              </div>
             </div>
           </section>
         </section>
@@ -1704,6 +1780,18 @@
     </div>
   </dialog>
 
+  <dialog id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <form method="dialog" class="confirm-box">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmMessage"></p>
+      <p id="confirmError" role="alert"></p>
+      <div class="confirm-actions">
+        <button id="confirmCancel" class="secondary" value="cancel">Cancel</button>
+        <button id="confirmOk" value="ok">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
   <script>
     // Supabase project configuration (publishable/anon key is intended for browser use).
     const SUPABASE_URL = "https://ifvmpgqiljopwuhqtcpz.supabase.co";
@@ -1756,6 +1844,80 @@
     function formatMoney(value) {
       return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(value));
     }
+
+    let confirmBusy = false;
+
+    function askConfirm({ title, message, confirmText = "Confirm", danger = false, onConfirm }) {
+      const modal = $("confirmModal");
+      if (modal.open) return Promise.resolve(false);
+      const okBtn = $("confirmOk");
+      const cancelBtn = $("confirmCancel");
+      $("confirmTitle").textContent = title;
+      $("confirmMessage").textContent = message;
+      $("confirmError").textContent = "";
+      okBtn.textContent = confirmText;
+      okBtn.classList.toggle("is-danger", danger);
+      confirmBusy = false;
+      setBusy(okBtn, false);
+      cancelBtn.disabled = false;
+      modal.returnValue = "";
+      return new Promise((resolve) => {
+        const onCancel = (event) => {
+          if (confirmBusy) event.preventDefault();
+        };
+        const cleanup = () => {
+          okBtn.removeEventListener("click", onOk);
+          modal.removeEventListener("cancel", onCancel);
+        };
+        const onOk = async (event) => {
+          event.preventDefault();
+          if (confirmBusy) return;
+          confirmBusy = true;
+          $("confirmError").textContent = "";
+          setBusy(okBtn, true);
+          cancelBtn.disabled = true;
+          let errorMessage = "";
+          try {
+            if (typeof onConfirm === "function") errorMessage = await onConfirm();
+          } catch (error) {
+            errorMessage = (error && error.message) || "Something went wrong.";
+          } finally {
+            confirmBusy = false;
+            setBusy(okBtn, false);
+            cancelBtn.disabled = false;
+          }
+          if (errorMessage) {
+            $("confirmError").textContent = errorMessage;
+            return;
+          }
+          if (modal.open) modal.close("ok");
+        };
+        modal.addEventListener("close", () => {
+          cleanup();
+          resolve(modal.returnValue === "ok");
+        }, { once: true });
+        okBtn.addEventListener("click", onOk);
+        modal.addEventListener("cancel", onCancel);
+        modal.showModal();
+        cancelBtn.focus();
+      });
+    }
+    $("confirmModal").addEventListener("click", (e) => {
+      if (confirmBusy) return;
+      if (e.target === $("confirmModal")) $("confirmModal").close();
+    });
+
+    function setBusy(button, busy) {
+      if (!button) return;
+      button.disabled = busy;
+      button.classList.toggle("is-loading", busy);
+      button.setAttribute("aria-busy", String(busy));
+    }
+
+    const LOADER = '<div class="loader" role="status" aria-label="Loading">' +
+      '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<circle class="track" cx="50" cy="50" r="42"/>' +
+      '<circle class="arc" cx="50" cy="50" r="42"/></svg></div>';
 
     const VIEW_IDS = { expenses: "expensesView", people: "peopleView", trips: "tripsView" };
     const VIEW_STORAGE_KEY = "myExpenses.view";
@@ -1907,9 +2069,10 @@
       $("appPanel").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
       if ($("calcModal").open) $("calcModal").close();
+      if ($("confirmModal").open) $("confirmModal").close();
       resetForm();
       setExpensePanelOpen(false);
-      $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
+      $("expenseList").innerHTML = LOADER;
       $("total").textContent = "₹0.00";
       clearPeople();
       setPersonPanelOpen(false);
@@ -1922,7 +2085,9 @@
       const email = $("email").value.trim();
       const password = $("password").value;
       if (!email || !password) return setStatus("authStatus", "Enter your email and password.", true);
+      const button = action === "signup" ? $("signupBtn") : $("loginBtn");
       setStatus("authStatus", "Please wait…");
+      setBusy(button, true);
       try {
         let result;
         if (action === "signup") {
@@ -1939,6 +2104,8 @@
         setStatus("authStatus", action === "signup" ? "Account created." : "Logged in.");
       } catch (error) {
         setStatus("authStatus", error.message || "Authentication failed.", true);
+      } finally {
+        setBusy(button, false);
       }
     }
 
@@ -1969,7 +2136,7 @@
     async function loadExpenses() {
       if (!currentUser) return;
       expenseCategories = [];
-      if (!$("expenseList").querySelector(".expense")) $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
+      if (!$("expenseList").querySelector(".expense")) $("expenseList").innerHTML = LOADER;
       const { data, error } = await db.from("expenses")
         .select("id, title, amount, date, category")
         .eq("user_id", currentUser.id)
@@ -2038,6 +2205,7 @@
       $("formHeading").textContent = "Add expense";
       $("saveBtn").textContent = "Add expense";
       $("cancelEditBtn").classList.add("hidden");
+      setBusy($("saveBtn"), false);
     }
 
     function startEdit(item) {
@@ -2071,7 +2239,7 @@
       if (!title || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("appStatus", "Enter a title, amount, and date.", true);
       }
-      $("saveBtn").disabled = true;
+      setBusy($("saveBtn"), true);
       setStatus("appStatus", editingId ? "Saving changes…" : "Adding expense…");
       const payload = { title, amount, date, category: categoryText || null };
       let result;
@@ -2080,7 +2248,7 @@
       } else {
         result = await db.from("expenses").insert({ ...payload, user_id: currentUser.id });
       }
-      $("saveBtn").disabled = false;
+      setBusy($("saveBtn"), false);
       if (result.error) {
         setStatus("appStatus", result.error.message, true);
         return;
@@ -2093,13 +2261,23 @@
     });
 
     async function deleteExpense(id) {
-      if (!confirm("Delete this expense?")) return;
-      const { error } = await db.from("expenses").delete().eq("id", id).eq("user_id", currentUser.id);
-      if (error) setStatus("appStatus", error.message, true);
-      else {
-        setStatus("appStatus", "Expense deleted.");
-        await loadExpenses();
-      }
+      const user = currentUser;
+      if (!user) return;
+      await askConfirm({
+        title: "Delete expense?",
+        message: "Delete this expense? This cannot be undone.",
+        confirmText: "Delete",
+        danger: true,
+        onConfirm: async () => {
+          if (!currentUser || currentUser.id !== user.id) return "";
+          const { error } = await db.from("expenses").delete().eq("id", id).eq("user_id", user.id);
+          if (!currentUser || currentUser.id !== user.id) return "";
+          if (error) return error.message;
+          setStatus("appStatus", "Expense deleted.");
+          await loadExpenses();
+          return "";
+        },
+      });
     }
 
     function normalizeCategory(value) {
@@ -2265,6 +2443,7 @@
       $("personSaveBtn").textContent = "Add transaction";
       $("personCancelEditBtn").textContent = "Cancel edit";
       $("personCancelEditBtn").classList.add("hidden");
+      setBusy($("personSaveBtn"), false);
     }
 
     function clearPeople() {
@@ -2452,32 +2631,37 @@
       $("personList").replaceChildren(empty);
     }
 
-    async function settleUpPerson(key, button) {
-      if (!currentUser) return;
+    async function settleUpPerson(key) {
+      const user = currentUser;
+      if (!user) return;
       const group = groupPeople().get(key);
       if (!group) return;
       const rounded = Math.round(group.balance * 100) / 100;
       if (rounded === 0) return;
       const type = rounded > 0 ? "got_back" : "paid_back";
       const amount = Math.abs(rounded);
-      if (!confirm(`Settle up with ${group.name} for ${formatMoney(amount)}?`)) return;
-      button.disabled = true;
-      setStatus("personModalStatus", "Settling up…");
-      const { error } = await db.from("person_txns").insert({
-        user_id: currentUser.id,
-        person: group.name,
-        type,
-        amount,
-        date: new Date().toLocaleDateString("en-CA"),
-        note: "Settled up",
+      await askConfirm({
+        title: "Settle up?",
+        message: `Settle up with ${group.name} for ${formatMoney(amount)}?`,
+        confirmText: "Settle up",
+        onConfirm: async () => {
+          if (!currentUser || currentUser.id !== user.id) return "";
+          setStatus("personModalStatus", "Settling up…");
+          const { error } = await db.from("person_txns").insert({
+            user_id: user.id,
+            person: group.name,
+            type,
+            amount,
+            date: new Date().toLocaleDateString("en-CA"),
+            note: "Settled up",
+          });
+          if (!currentUser || currentUser.id !== user.id) return "";
+          if (error) return error.message;
+          setStatus("peopleStatus", "Settled up.");
+          await loadPeople();
+          return "";
+        },
       });
-      if (error) {
-        button.disabled = false;
-        setStatus("personModalStatus", error.message, true);
-        return;
-      }
-      setStatus("peopleStatus", "Settled up.");
-      await loadPeople();
     }
 
     function openWhatsAppMessage(message) {
@@ -2524,7 +2708,7 @@
           settle.type = "button";
           settle.className = "secondary";
           settle.textContent = "Settle up";
-          settle.addEventListener("click", () => settleUpPerson(key, settle));
+          settle.addEventListener("click", () => settleUpPerson(key));
           headActions.appendChild(settle);
         }
         if (rounded > 0) {
@@ -2672,7 +2856,7 @@
       personCategories = [];
       if (!$("personList").querySelector(".expense")) {
         setPeopleSummaryPending();
-        renderPersonMessage("Loading people…");
+        $("personList").innerHTML = LOADER;
       }
       const { data, error } = await fetchPersonTxns();
       if (!currentUser) return;
@@ -2741,14 +2925,24 @@
     $("personCancelEditBtn").addEventListener("click", cancelPersonEdit);
 
     async function deletePersonTxn(id) {
-      if (!confirm("Delete this transaction?")) return;
-      const { error } = await db.from("person_txns").delete().eq("id", id).eq("user_id", currentUser.id);
-      if (error) setStatus("personModalStatus", error.message, true);
-      else {
-        if (id === editingPersonId) resetPersonForm();
-        setStatus("peopleStatus", "Transaction deleted.");
-        await loadPeople();
-      }
+      const user = currentUser;
+      if (!user) return;
+      await askConfirm({
+        title: "Delete transaction?",
+        message: "Delete this transaction? This cannot be undone.",
+        confirmText: "Delete",
+        danger: true,
+        onConfirm: async () => {
+          if (!currentUser || currentUser.id !== user.id) return "";
+          const { error } = await db.from("person_txns").delete().eq("id", id).eq("user_id", user.id);
+          if (!currentUser || currentUser.id !== user.id) return "";
+          if (error) return error.message;
+          if (id === editingPersonId) resetPersonForm();
+          setStatus("peopleStatus", "Transaction deleted.");
+          await loadPeople();
+          return "";
+        },
+      });
     }
 
     $("personModal").addEventListener("close", () => {
@@ -2779,7 +2973,7 @@
       const wasEditing = Boolean(editingPersonId);
       const reopenPerson = Boolean(editingPersonId || editingPersonKey);
       const savedKey = personKey(person);
-      $("personSaveBtn").disabled = true;
+      setBusy($("personSaveBtn"), true);
       setStatus("peopleStatus", wasEditing ? "Saving changes…" : "Adding transaction…");
       const payload = { person, type, amount, date, note: note || null, category: categoryText || null };
       let result;
@@ -2788,7 +2982,7 @@
       } else {
         result = await db.from("person_txns").insert({ ...payload, user_id: currentUser.id });
       }
-      $("personSaveBtn").disabled = false;
+      setBusy($("personSaveBtn"), false);
       if (result.error) {
         setStatus("peopleStatus", result.error.message, true);
         return;
@@ -2947,7 +3141,7 @@
       tripFormMembers = ["You"];
       renderMemberChips("tripMemberChips", tripFormMembers, new Set());
       setStatus("tripMemberStatus", "");
-      $("tripSaveBtn").disabled = false;
+      setBusy($("tripSaveBtn"), false);
     }
 
     function resetTripEditForm() {
@@ -2956,12 +3150,13 @@
       tripEditLockedKeys = new Set();
       $("tripEditMemberChips").replaceChildren();
       setStatus("tripEditMemberStatus", "");
-      $("tripEditSaveBtn").disabled = false;
+      setBusy($("tripEditSaveBtn"), false);
     }
 
     function resetTripDeleteForm() {
       $("tripDeleteForm").reset();
       tripDeleteSaving = false;
+      setBusy($("tripDeleteConfirmBtn"), false);
       $("tripDeleteConfirmBtn").disabled = true;
     }
 
@@ -3082,7 +3277,7 @@
       $("tripEntryForm").reset();
       editingTripEntryId = null;
       $("tripEntryType").value = "expense";
-      $("tripEntrySaveBtn").disabled = false;
+      setBusy($("tripEntrySaveBtn"), false);
       $("tripEntryDate").value = todayString();
       if (trip) {
         populateTripEntryMembers(trip, true);
@@ -3244,7 +3439,7 @@
 
       const suggestions = computeSuggestedPayments(balances);
       $("tripSettleAllBtn").classList.toggle("hidden", !suggestions.length);
-      $("tripSettleAllBtn").disabled = false;
+      setBusy($("tripSettleAllBtn"), false);
       if (!suggestions.length) {
         renderTripMessage("tripSuggestions", "No payments needed.");
       } else {
@@ -3268,7 +3463,7 @@
           settleBtn.type = "button";
           settleBtn.className = "secondary";
           settleBtn.textContent = "Settle";
-          settleBtn.addEventListener("click", () => settleTripSuggestion(suggestion, settleBtn));
+          settleBtn.addEventListener("click", () => settleTripSuggestion(suggestion));
           actions.appendChild(settleBtn);
           right.append(amount, actions);
           row.append(left, right);
@@ -3329,7 +3524,7 @@
           del.type = "button";
           del.className = "danger";
           del.textContent = "Delete";
-          del.addEventListener("click", () => deleteTripEntry(entry, del));
+          del.addEventListener("click", () => deleteTripEntry(entry));
           actions.appendChild(del);
           right.append(amount, actions);
           row.append(left, right);
@@ -3382,14 +3577,6 @@
         sharePaise,
         netPaise: paidPaise - sharePaise
       };
-    }
-
-    function setPlanMemberBusy(busy) {
-      const modal = $("planMemberModal");
-      if (!modal.open) return;
-      modal.querySelectorAll("button").forEach((button) => {
-        button.disabled = busy;
-      });
     }
 
     function openPlanMemberModal(name) {
@@ -3516,38 +3703,37 @@
       const message = suggestions
         .map((suggestion) => `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)
         .join("\n");
-      if (!confirm(message)) return;
-      const uid = user.id;
-      const modal = $("planMemberModal");
-      setStatus("planMemberStatus", "Settling up…");
-      setPlanMemberBusy(true);
-      const date = todayString();
-      const rows = suggestions.map((suggestion) => ({
-        user_id: uid,
-        trip_id: trip.id,
-        kind: "settlement",
-        title: "Settlement",
-        amount: paiseAmount(suggestion.amountPaise),
-        paid_by: suggestion.from,
-        split_among: [suggestion.to],
-        date,
-        category: null
-      }));
-      const { error } = await db.from("trip_entries").insert(rows);
-      if (!currentUser || currentUser.id !== uid) return;
-      if (error) {
-        if (modal.open) {
-          setPlanMemberBusy(false);
-          if ($("planMemberStatus")) setStatus("planMemberStatus", error.message, true);
-        } else {
-          setStatus("tripDetailStatus", error.message, true);
-        }
-        return;
-      }
-      setStatus("tripSettleStatus", "Settled up.");
-      await loadTrips();
-      if (!currentUser || currentUser.id !== uid) return;
-      if (modal.open && $("planMemberStatus")) setStatus("planMemberStatus", "Settled up.");
+      await askConfirm({
+        title: "Settle up?",
+        message,
+        confirmText: "Settle up",
+        onConfirm: async () => {
+          const uid = user.id;
+          if (!currentUser || currentUser.id !== uid) return "";
+          const modal = $("planMemberModal");
+          setStatus("planMemberStatus", "Settling up…");
+          const date = todayString();
+          const rows = suggestions.map((suggestion) => ({
+            user_id: uid,
+            trip_id: trip.id,
+            kind: "settlement",
+            title: "Settlement",
+            amount: paiseAmount(suggestion.amountPaise),
+            paid_by: suggestion.from,
+            split_among: [suggestion.to],
+            date,
+            category: null
+          }));
+          const { error } = await db.from("trip_entries").insert(rows);
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (error) return error.message;
+          setStatus("tripSettleStatus", "Settled up.");
+          await loadTrips();
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (modal.open && $("planMemberStatus")) setStatus("planMemberStatus", "Settled up.");
+          return "";
+        },
+      });
     }
 
     function renderPlanMemberDetail() {
@@ -3701,7 +3887,7 @@
           del.type = "button";
           del.className = "danger";
           del.textContent = "Delete";
-          del.addEventListener("click", () => deleteTripEntry(entry, del, true));
+          del.addEventListener("click", () => deleteTripEntry(entry, true));
           actions.appendChild(del);
           right.appendChild(actions);
           row.append(left, right);
@@ -3738,7 +3924,7 @@
       resetTripDeleteForm();
       setTripDeletePanelOpen(false);
       $("tripSettleAllBtn").classList.add("hidden");
-      $("tripSettleAllBtn").disabled = false;
+      setBusy($("tripSettleAllBtn"), false);
       setStatus("tripDetailStatus", "");
       setStatus("tripEntryStatus", "");
       setStatus("tripSettleStatus", "");
@@ -3790,7 +3976,7 @@
       if (!currentUser) return;
       const uid = currentUser.id;
       tripCategories = [];
-      if (selectedTripId === null && !$("tripList").querySelector(".expense")) renderTripMessage("tripList", "Loading plans…");
+      if (selectedTripId === null && !$("tripList").querySelector(".expense")) $("tripList").innerHTML = LOADER;
       const [tripsResult, entriesResult] = await Promise.all([
         fetchAllUserRows("trips", "id, name, members, created_at", [["created_at", { ascending: false }], ["id", { ascending: false }]]),
         fetchAllUserRows("trip_entries", "id, trip_id, kind, title, amount, paid_by, split_among, date, category, created_at", [["date", { ascending: false }], ["id", { ascending: false }]])
@@ -3866,77 +4052,83 @@
       $("tripHistory").replaceChildren();
       $("tripDetailName").textContent = "";
       $("tripSettleAllBtn").classList.add("hidden");
-      $("tripSettleAllBtn").disabled = false;
+      setBusy($("tripSettleAllBtn"), false);
       $("tripListView").classList.remove("hidden");
       $("tripDetailView").classList.add("hidden");
       ["tripsStatus", "tripDetailStatus", "tripEntryStatus", "tripSettleStatus", "tripMemberStatus", "tripEditMemberStatus"].forEach((id) => setStatus(id, ""));
     }
 
-    async function settleTripSuggestion(suggestion, button) {
+    async function settleTripSuggestion(suggestion) {
       const user = currentUser;
       const trip = getSelectedTrip();
-      if (!user || !trip || !button) return;
-      if (!confirm(`${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)) return;
-      const uid = user.id;
-      button.disabled = true;
-      setStatus("tripSettleStatus", "Settling up…");
-      const { error } = await db.from("trip_entries").insert({
-        user_id: uid,
-        trip_id: trip.id,
-        kind: "settlement",
-        title: "Settlement",
-        amount: paiseAmount(suggestion.amountPaise),
-        paid_by: suggestion.from,
-        split_among: [suggestion.to],
-        date: todayString(),
-        category: null
+      if (!user || !trip) return;
+      const message = `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`;
+      await askConfirm({
+        title: "Settle up?",
+        message,
+        confirmText: "Settle up",
+        onConfirm: async () => {
+          const uid = user.id;
+          if (!currentUser || currentUser.id !== uid) return "";
+          setStatus("tripSettleStatus", "Settling up…");
+          const { error } = await db.from("trip_entries").insert({
+            user_id: uid,
+            trip_id: trip.id,
+            kind: "settlement",
+            title: "Settlement",
+            amount: paiseAmount(suggestion.amountPaise),
+            paid_by: suggestion.from,
+            split_among: [suggestion.to],
+            date: todayString(),
+            category: null
+          });
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (error) return error.message;
+          setStatus("tripSettleStatus", "Settled up.");
+          await loadTrips();
+          return "";
+        },
       });
-      if (!currentUser || currentUser.id !== uid) return;
-      if (error) {
-        button.disabled = false;
-        setStatus("tripSettleStatus", error.message, true);
-        return;
-      }
-      setStatus("tripSettleStatus", "Settled up.");
-      await loadTrips();
     }
 
     async function settleAllTripSuggestions() {
       const user = currentUser;
       const trip = getSelectedTrip();
-      const button = $("tripSettleAllBtn");
-      if (!user || !trip || !button) return;
+      if (!user || !trip) return;
       const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
       const suggestions = computeSuggestedPayments(balances);
       if (!suggestions.length) return;
       const message = suggestions
         .map((suggestion) => `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)
         .join("\n");
-      if (!confirm(message)) return;
-      const uid = user.id;
-      button.disabled = true;
-      setStatus("tripDetailStatus", "Settling up…");
-      const date = todayString();
-      const rows = suggestions.map((suggestion) => ({
-        user_id: uid,
-        trip_id: trip.id,
-        kind: "settlement",
-        title: "Settlement",
-        amount: paiseAmount(suggestion.amountPaise),
-        paid_by: suggestion.from,
-        split_among: [suggestion.to],
-        date,
-        category: null
-      }));
-      const { error } = await db.from("trip_entries").insert(rows);
-      if (!currentUser || currentUser.id !== uid) return;
-      if (error) {
-        button.disabled = false;
-        setStatus("tripDetailStatus", error.message, true);
-        return;
-      }
-      setStatus("tripSettleStatus", "Settled up.");
-      await loadTrips();
+      await askConfirm({
+        title: "Settle up?",
+        message,
+        confirmText: "Settle up",
+        onConfirm: async () => {
+          const uid = user.id;
+          if (!currentUser || currentUser.id !== uid) return "";
+          setStatus("tripDetailStatus", "Settling up…");
+          const date = todayString();
+          const rows = suggestions.map((suggestion) => ({
+            user_id: uid,
+            trip_id: trip.id,
+            kind: "settlement",
+            title: "Settlement",
+            amount: paiseAmount(suggestion.amountPaise),
+            paid_by: suggestion.from,
+            split_among: [suggestion.to],
+            date,
+            category: null
+          }));
+          const { error } = await db.from("trip_entries").insert(rows);
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (error) return error.message;
+          setStatus("tripSettleStatus", "Settled up.");
+          await loadTrips();
+          return "";
+        },
+      });
     }
 
     $("tripSettleAllBtn").addEventListener("click", settleAllTripSuggestions);
@@ -3958,7 +4150,7 @@
       tripEditLockedKeys = new Set([...lockedKeys].filter((key) => memberKeys.has(key)));
       $("tripEditForm").reset();
       $("tripEditName").value = trip.name;
-      $("tripEditSaveBtn").disabled = false;
+      setBusy($("tripEditSaveBtn"), false);
       setStatus("tripEditMemberStatus", "");
       setStatus("tripDetailStatus", "");
       renderMemberChips("tripEditMemberChips", tripEditMembers, tripEditLockedKeys);
@@ -4007,41 +4199,39 @@
       $("tripEntryTitle").focus({ preventScroll: true });
     }
 
-    async function deleteTripEntry(entry, button, fromMemberModal = false) {
+    async function deleteTripEntry(entry, fromMemberModal = false) {
       const user = currentUser;
       const trip = getSelectedTrip();
       if (!user || !trip || !entry) return;
       const label = entry.kind === "settlement" ? "transaction" : "expense";
-      if (!confirm(`Delete this ${label}?`)) return;
-      const uid = user.id;
-      const modal = $("planMemberModal");
-      const inModal = fromMemberModal && modal.open;
-      if (inModal) setPlanMemberBusy(true);
-      else if (button) button.disabled = true;
-      setStatus(inModal ? "planMemberStatus" : "tripDetailStatus", `Deleting ${label}…`);
-      const { error } = await db.from("trip_entries").delete().eq("id", entry.id).eq("user_id", uid);
-      if (!currentUser || currentUser.id !== uid) return;
-      if (error) {
-        if (inModal && modal.open) {
-          setPlanMemberBusy(false);
-          if ($("planMemberStatus")) setStatus("planMemberStatus", error.message, true);
-        } else {
-          if (button) button.disabled = false;
-          setStatus("tripDetailStatus", error.message, true);
-        }
-        return;
-      }
-      if (String(editingTripEntryId) === String(entry.id)) {
-        resetTripEntryForm(getSelectedTrip());
-        setTripEntryPanelOpen(false);
-      }
-      const successMessage = entry.kind === "settlement" ? "Transaction deleted." : "Expense deleted.";
-      setStatus("tripDetailStatus", successMessage);
-      await loadTrips();
-      if (!currentUser || currentUser.id !== uid) return;
-      if (inModal && modal.open && $("planMemberStatus")) {
-        setStatus("planMemberStatus", successMessage);
-      }
+      await askConfirm({
+        title: `Delete ${label}?`,
+        message: `Delete this ${label}? This cannot be undone.`,
+        confirmText: "Delete",
+        danger: true,
+        onConfirm: async () => {
+          const uid = user.id;
+          if (!currentUser || currentUser.id !== uid) return "";
+          const modal = $("planMemberModal");
+          const inModal = fromMemberModal && modal.open;
+          setStatus(inModal ? "planMemberStatus" : "tripDetailStatus", `Deleting ${label}…`);
+          const { error } = await db.from("trip_entries").delete().eq("id", entry.id).eq("user_id", uid);
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (error) return error.message;
+          if (String(editingTripEntryId) === String(entry.id)) {
+            resetTripEntryForm(getSelectedTrip());
+            setTripEntryPanelOpen(false);
+          }
+          const successMessage = entry.kind === "settlement" ? "Transaction deleted." : "Expense deleted.";
+          setStatus("tripDetailStatus", successMessage);
+          await loadTrips();
+          if (!currentUser || currentUser.id !== uid) return "";
+          if (inModal && modal.open && $("planMemberStatus")) {
+            setStatus("planMemberStatus", successMessage);
+          }
+          return "";
+        },
+      });
     }
 
     $("tripFormToggle").addEventListener("click", () => {
@@ -4076,11 +4266,11 @@
       if (members.length < 2) return setStatus("tripsStatus", "Add at least one other member.", true);
       if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripsStatus", "Plans can have up to 20 members.", true);
       const uid = user.id;
-      $("tripSaveBtn").disabled = true;
+      setBusy($("tripSaveBtn"), true);
       setStatus("tripsStatus", "Creating plan…");
       const { error } = await db.from("trips").insert({ user_id: uid, name, members });
       if (!currentUser || currentUser.id !== uid) return;
-      $("tripSaveBtn").disabled = false;
+      setBusy($("tripSaveBtn"), false);
       if (error) {
         setStatus("tripsStatus", error.message, true);
         return;
@@ -4128,11 +4318,11 @@
       const missingLocked = [...tripEditLockedKeys].some((key) => !members.some((member) => member.toLowerCase() === key));
       if (missingLocked) return setStatus("tripDetailStatus", "Members with transactions can't be removed.", true);
       const uid = user.id;
-      $("tripEditSaveBtn").disabled = true;
+      setBusy($("tripEditSaveBtn"), true);
       setStatus("tripDetailStatus", "Saving changes…");
       const { error } = await db.from("trips").update({ name, members }).eq("id", trip.id).eq("user_id", uid);
       if (!currentUser || currentUser.id !== uid) return;
-      $("tripEditSaveBtn").disabled = false;
+      setBusy($("tripEditSaveBtn"), false);
       if (error) {
         setStatus("tripDetailStatus", error.message, true);
         return;
@@ -4171,13 +4361,13 @@
       }
       const uid = user.id;
       tripDeleteSaving = true;
-      $("tripDeleteConfirmBtn").disabled = true;
+      setBusy($("tripDeleteConfirmBtn"), true);
       setStatus("tripDetailStatus", "Deleting plan…");
       const { error } = await db.from("trips").delete().eq("id", trip.id).eq("user_id", uid);
       if (!currentUser || currentUser.id !== uid) return;
       tripDeleteSaving = false;
+      setBusy($("tripDeleteConfirmBtn"), false);
       if (error) {
-        $("tripDeleteConfirmBtn").disabled = false;
         updateTripDeleteButton();
         setStatus("tripDetailStatus", error.message, true);
         return;
@@ -4240,6 +4430,7 @@
       const uid = user.id;
       let payload;
       let wasEditing = false;
+      let overpaymentWarning = "";
       if (!Number.isFinite(amountNumber) || amountPaise <= 0 || !date) {
         setStatus("tripEntryStatus", isExpense ? "Enter a title, amount, and date." : "Enter an amount and date.", true);
         return;
@@ -4286,15 +4477,13 @@
         const payerOwes = Math.max(0, -(payerBalance ? payerBalance.balance : 0));
         const receiverDue = Math.max(0, receiverBalance ? receiverBalance.balance : 0);
         if (amountPaise > payerOwes || amountPaise > receiverDue) {
-          let warning;
           if (amountPaise > payerOwes && amountPaise > receiverDue) {
-            warning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}) and more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
+            overpaymentWarning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}) and more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
           } else if (amountPaise > payerOwes) {
-            warning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}). Save anyway?`;
+            overpaymentWarning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}). Save anyway?`;
           } else {
-            warning = `Amount is more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
+            overpaymentWarning = `Amount is more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
           }
-          if (!confirm(warning)) return;
         }
         payload = {
           title: type === "got_back" ? "Got back" : "Paid back",
@@ -4306,27 +4495,39 @@
         };
       }
       const reopenPlanMember = planMemberReopenKey;
-      $("tripEntrySaveBtn").disabled = true;
-      setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : (isExpense ? "Adding expense…" : "Adding transaction…"));
-      let result;
-      if (wasEditing) {
-        result = await db.from("trip_entries").update(payload).eq("id", editingTripEntryId).eq("user_id", uid);
-      } else {
-        result = await db.from("trip_entries").insert({ ...payload, user_id: uid, trip_id: trip.id, kind: isExpense ? "expense" : "settlement" });
-      }
-      if (!currentUser || currentUser.id !== uid) return;
-      $("tripEntrySaveBtn").disabled = false;
-      if (result.error) {
-        setStatus("tripEntryStatus", result.error.message, true);
+      const saveEntry = async () => {
+        if (!currentUser || currentUser.id !== uid) return "";
+        setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : (isExpense ? "Adding expense…" : "Adding transaction…"));
+        let result;
+        if (wasEditing) {
+          result = await db.from("trip_entries").update(payload).eq("id", editingTripEntryId).eq("user_id", uid);
+        } else {
+          result = await db.from("trip_entries").insert({ ...payload, user_id: uid, trip_id: trip.id, kind: isExpense ? "expense" : "settlement" });
+        }
+        if (!currentUser || currentUser.id !== uid) return "";
+        if (result.error) return result.error.message;
+        resetTripEntryForm(getSelectedTrip() || trip);
+        planMemberReopenKey = null;
+        if (wasEditing || reopenPlanMember) setTripEntryPanelOpen(false);
+        setStatus("tripEntryStatus", wasEditing ? "Expense updated." : (isExpense ? "Expense added." : "Transaction added."));
+        await loadTrips();
+        if (!currentUser || currentUser.id !== uid) return "";
+        if (reopenPlanMember) reopenPlanMemberModal(reopenPlanMember);
+        return "";
+      };
+      if (overpaymentWarning) {
+        await askConfirm({
+          title: "Overpayment",
+          message: overpaymentWarning,
+          confirmText: "Save anyway",
+          onConfirm: saveEntry,
+        });
         return;
       }
-      resetTripEntryForm(getSelectedTrip() || trip);
-      planMemberReopenKey = null;
-      if (wasEditing || reopenPlanMember) setTripEntryPanelOpen(false);
-      setStatus("tripEntryStatus", wasEditing ? "Expense updated." : (isExpense ? "Expense added." : "Transaction added."));
-      await loadTrips();
-      if (!currentUser || currentUser.id !== uid) return;
-      if (reopenPlanMember) reopenPlanMemberModal(reopenPlanMember);
+      setBusy($("tripEntrySaveBtn"), true);
+      const saveError = await saveEntry();
+      setBusy($("tripEntrySaveBtn"), false);
+      if (saveError) setStatus("tripEntryStatus", saveError, true);
     });
 
     const calcModal = $("calcModal");
