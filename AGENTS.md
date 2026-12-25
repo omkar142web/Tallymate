@@ -11,7 +11,7 @@
 
 ## Database
 - `expenses`: id (uuid), user_id, title, category (nullable), amount, date, created_at
-- `person_txns`: id (bigint), user_id, person, type (lent | borrowed | got_back | paid_back), amount, date, note
+- `person_txns`: id (bigint), user_id, person, type (lent | borrowed | got_back | paid_back), amount, date, note, category (nullable)
 - `tasks`: legacy, unused
 
 ## Rules
@@ -28,7 +28,7 @@
 ## Done
 - Auth: log in, sign up, log out, Enter to log in
 - Expenses: add, edit, delete, total, optional category with custom suggestions
-- People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay, search/filter, settle up, share reminder
+- People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay, search/filter, settle up, share reminder, optional category
 - Admin: create, list, set password, delete
 - Dark responsive UI, custom scrollbars
 

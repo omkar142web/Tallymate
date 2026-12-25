@@ -287,6 +287,11 @@
               <label for="personDate">Date</label>
               <input id="personDate" type="date" required />
             </div>
+            <div class="full category-suggest-wrap">
+              <label for="personCategory">Category (optional)</label>
+              <input id="personCategory" autocomplete="off" maxlength="60" placeholder="e.g. Food" />
+              <div id="personCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+            </div>
             <div class="full">
               <label for="personNote">Note (optional)</label>
               <input id="personNote" maxlength="500" placeholder="e.g. Dinner split" />
@@ -330,9 +335,8 @@
     let editingPersonKey = null;
     let personSuggestItems = [];
     let personSuggestIndex = -1;
-    let categorySuggestItems = [];
-    let categorySuggestIndex = -1;
-    let usedCategories = [];
+    let expenseCategories = [];
+    let personCategories = [];
     const PERSON_PAGE_SIZE = 1000;
     const MAX_PERSON_SUGGESTIONS = 5;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
@@ -364,7 +368,8 @@
     function showLoggedOut() {
       currentUser = null;
       editingId = null;
-      usedCategories = [];
+      expenseCategories = [];
+      personCategories = [];
       document.body.classList.add("logged-out");
       $("authPanel").classList.remove("hidden");
       $("appPanel").classList.add("hidden");
@@ -423,7 +428,7 @@
 
     async function loadExpenses() {
       if (!currentUser) return;
-      usedCategories = [];
+      expenseCategories = [];
       $("expenseList").innerHTML = '<div class="empty">Loading expenses…</div>';
       const { data, error } = await db.from("expenses")
         .select("id, title, amount, date, category")
@@ -436,18 +441,7 @@
         return;
       }
       const expenses = data || [];
-      const seenCategories = new Set(DEFAULT_CATEGORIES.map((name) => name.toLowerCase()));
-      const ownCategories = [];
-      expenses.forEach((item) => {
-        const value = item.category == null ? "" : String(item.category).trim();
-        if (!value) return;
-        const key = value.toLowerCase();
-        if (seenCategories.has(key)) return;
-        seenCategories.add(key);
-        ownCategories.push(value);
-      });
-      ownCategories.sort((a, b) => a.localeCompare(b));
-      usedCategories = ownCategories;
+      expenseCategories = collectCategories(expenses);
       const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
       $("total").textContent = formatMoney(total);
       if (!expenses.length) {
@@ -560,100 +554,119 @@
       }
     }
 
+    function collectCategories(rows) {
+      const found = [];
+      rows.forEach((item) => {
+        const value = item.category == null ? "" : String(item.category).trim();
+        if (value) found.push(value);
+      });
+      return found;
+    }
+
     function allCategoryOptions() {
-      return [...DEFAULT_CATEGORIES, ...usedCategories];
-    }
-
-    function hideCategorySuggest() {
-      const list = $("categorySuggest");
-      list.classList.add("hidden");
-      list.replaceChildren();
-      categorySuggestItems = [];
-      categorySuggestIndex = -1;
-    }
-
-    function selectCategorySuggestion(name) {
-      $("category").value = name;
-      hideCategorySuggest();
-    }
-
-    function updateCategorySuggestHighlight() {
-      categorySuggestItems.forEach((item, index) => {
-        const active = index === categorySuggestIndex;
-        item.element.classList.toggle("active", active);
-        item.element.setAttribute("aria-selected", active ? "true" : "false");
-        if (active && typeof item.element.scrollIntoView === "function") {
-          item.element.scrollIntoView({ block: "nearest" });
-        }
+      const seen = new Set(DEFAULT_CATEGORIES.map((name) => name.toLowerCase()));
+      const own = [];
+      [...expenseCategories, ...personCategories].forEach((name) => {
+        const key = name.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        own.push(name);
       });
+      own.sort((a, b) => a.localeCompare(b));
+      return [...DEFAULT_CATEGORIES, ...own];
     }
 
-    function showCategorySuggest() {
-      const query = $("category").value.trim().toLowerCase();
-      const options = allCategoryOptions().filter((name) => !query || name.toLowerCase().includes(query));
+    function setupCategorySuggest(inputId, listId) {
+      const input = $(inputId);
+      const list = $(listId);
+      let items = [];
+      let index = -1;
 
-      hideCategorySuggest();
-      if (!options.length) return;
-
-      if (query) {
-        const exactIndex = options.findIndex((name) => name.toLowerCase() === query);
-        categorySuggestIndex = exactIndex >= 0 ? exactIndex : 0;
+      function hide() {
+        list.classList.add("hidden");
+        list.replaceChildren();
+        items = [];
+        index = -1;
       }
 
-      const fragment = document.createDocumentFragment();
-      options.forEach((name) => {
-        const item = document.createElement("div");
-        item.className = "person-suggest-item";
-        item.setAttribute("role", "option");
-        item.setAttribute("aria-selected", "false");
+      function select(name) {
+        input.value = name;
+        hide();
+      }
 
-        const label = document.createElement("span");
-        label.className = "person-suggest-name";
-        label.textContent = name;
-
-        item.appendChild(label);
-        item.addEventListener("pointerdown", (event) => {
-          event.preventDefault();
-          selectCategorySuggestion(name);
+      function updateHighlight() {
+        items.forEach((item, i) => {
+          const active = i === index;
+          item.element.classList.toggle("active", active);
+          item.element.setAttribute("aria-selected", active ? "true" : "false");
+          if (active && typeof item.element.scrollIntoView === "function") {
+            item.element.scrollIntoView({ block: "nearest" });
+          }
         });
-        categorySuggestItems.push({ name, element: item });
-        fragment.appendChild(item);
+      }
+
+      function show() {
+        const query = input.value.trim().toLowerCase();
+        const options = allCategoryOptions().filter((name) => !query || name.toLowerCase().includes(query));
+        hide();
+        if (!options.length) return;
+        if (query) {
+          const exactIndex = options.findIndex((name) => name.toLowerCase() === query);
+          index = exactIndex >= 0 ? exactIndex : 0;
+        }
+        const fragment = document.createDocumentFragment();
+        options.forEach((name) => {
+          const item = document.createElement("div");
+          item.className = "person-suggest-item";
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-selected", "false");
+          const label = document.createElement("span");
+          label.className = "person-suggest-name";
+          label.textContent = name;
+          item.appendChild(label);
+          item.addEventListener("pointerdown", (event) => {
+            event.preventDefault();
+            select(name);
+          });
+          items.push({ name, element: item });
+          fragment.appendChild(item);
+        });
+        list.replaceChildren(fragment);
+        list.classList.remove("hidden");
+        updateHighlight();
+      }
+
+      input.addEventListener("focus", show);
+      input.addEventListener("input", show);
+      input.addEventListener("blur", hide);
+      input.addEventListener("keydown", (event) => {
+        if (list.classList.contains("hidden")) return;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          hide();
+          return;
+        }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          if (!items.length) return;
+          event.preventDefault();
+          if (event.key === "ArrowDown") index = (index + 1) % items.length;
+          else index = index <= 0 ? items.length - 1 : index - 1;
+          updateHighlight();
+          return;
+        }
+        if (event.key === "Enter" && index >= 0 && items[index]) {
+          event.preventDefault();
+          select(items[index].name);
+        }
       });
 
-      const list = $("categorySuggest");
-      list.replaceChildren(fragment);
-      list.classList.remove("hidden");
-      updateCategorySuggestHighlight();
+      return { hide };
     }
 
-    $("category").addEventListener("focus", showCategorySuggest);
-    $("category").addEventListener("input", showCategorySuggest);
-    $("category").addEventListener("blur", hideCategorySuggest);
-    $("category").addEventListener("keydown", (event) => {
-      const list = $("categorySuggest");
-      if (list.classList.contains("hidden")) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        hideCategorySuggest();
-        return;
-      }
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        if (!categorySuggestItems.length) return;
-        event.preventDefault();
-        if (event.key === "ArrowDown") {
-          categorySuggestIndex = (categorySuggestIndex + 1) % categorySuggestItems.length;
-        } else {
-          categorySuggestIndex = categorySuggestIndex <= 0 ? categorySuggestItems.length - 1 : categorySuggestIndex - 1;
-        }
-        updateCategorySuggestHighlight();
-        return;
-      }
-      if (event.key === "Enter" && categorySuggestIndex >= 0 && categorySuggestItems[categorySuggestIndex]) {
-        event.preventDefault();
-        selectCategorySuggestion(categorySuggestItems[categorySuggestIndex].name);
-      }
-    });
-    $("expenseForm").addEventListener("reset", hideCategorySuggest);
+    const expenseCategorySuggest = setupCategorySuggest("category", "categorySuggest");
+    const personCategorySuggest = setupCategorySuggest("personCategory", "personCategorySuggest");
+    $("expenseForm").addEventListener("reset", expenseCategorySuggest.hide);
+    $("personForm").addEventListener("reset", personCategorySuggest.hide);
 
     function personKey(name) {
       return String(name || "").trim().toLowerCase();
@@ -835,7 +848,7 @@
       const all = [];
       for (let from = 0; ; from += PERSON_PAGE_SIZE) {
         const { data, error } = await db.from("person_txns")
-          .select("id, person, type, amount, date, note")
+          .select("id, person, type, amount, date, note, category")
           .eq("user_id", currentUser.id)
           .order("date", { ascending: false })
           .order("id", { ascending: false })
@@ -962,6 +975,14 @@
         date.className = "expense-date";
         const dateText = new Date(txn.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
         date.textContent = dateText;
+        const categoryValue = txn.category == null ? "" : String(txn.category).trim();
+        if (categoryValue) {
+          date.append(" · ");
+          const category = document.createElement("span");
+          category.className = "expense-category";
+          category.textContent = categoryValue;
+          date.appendChild(category);
+        }
         left.append(date);
 
         const right = document.createElement("div");
@@ -1049,6 +1070,7 @@
 
     async function loadPeople() {
       if (!currentUser) return;
+      personCategories = [];
       setPeopleSummaryPending();
       renderPersonMessage("Loading people…");
       const { data, error } = await fetchPersonTxns();
@@ -1061,6 +1083,7 @@
         return;
       }
       personTxns = data || [];
+      personCategories = collectCategories(personTxns);
       if (editingPersonId !== null && !personTxns.some((txn) => txn.id === editingPersonId)) {
         resetPersonForm();
       }
@@ -1075,6 +1098,7 @@
       $("personType").value = txn.type;
       $("personAmount").value = txn.amount;
       $("personDate").value = txn.date;
+      $("personCategory").value = txn.category == null ? "" : String(txn.category).trim();
       $("personNote").value = txn.note || "";
       $("personSaveBtn").textContent = "Save changes";
       $("personCancelEditBtn").classList.remove("hidden");
@@ -1128,6 +1152,7 @@
       const amount = Number($("personAmount").value);
       const date = $("personDate").value;
       const note = $("personNote").value.trim();
+      const categoryText = $("personCategory").value.trim();
       if (!person || !PERSON_TYPE_LABELS[type] || !Number.isFinite(amount) || amount <= 0 || !date) {
         return setStatus("peopleStatus", "Enter a person, a type, a positive amount, and a date.", true);
       }
@@ -1135,7 +1160,7 @@
       const savedKey = personKey(person);
       $("personSaveBtn").disabled = true;
       setStatus("peopleStatus", wasEditing ? "Saving changes…" : "Adding transaction…");
-      const payload = { person, type, amount, date, note: note || null };
+      const payload = { person, type, amount, date, note: note || null, category: categoryText || null };
       let result;
       if (editingPersonId) {
         result = await db.from("person_txns").update(payload).eq("id", editingPersonId).eq("user_id", currentUser.id);

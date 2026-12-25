@@ -31,6 +31,7 @@ CREATE TABLE public.person_txns (
   amount numeric NOT NULL CHECK (amount > 0::numeric),
   date date NOT NULL,
   note text,
+  category text,
   CONSTRAINT person_txns_pkey PRIMARY KEY (id),
   CONSTRAINT person_txns_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
