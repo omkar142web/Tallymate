@@ -175,20 +175,38 @@
         border: 2px solid transparent; background-clip: padding-box;
       }
       ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
-      #personModal::-webkit-scrollbar-track { margin: 12px 0; }
+      #personModal::-webkit-scrollbar-track, #planMemberModal::-webkit-scrollbar-track { margin: 12px 0; }
     }
     @supports not selector(::-webkit-scrollbar) {
-      html, #personModal, .person-suggest { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+      html, #personModal, #planMemberModal, .person-suggest { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
     }
-    #personModal {
+    #personModal, #planMemberModal {
       width: min(520px, calc(100% - 24px));
       max-height: 80vh; max-height: 80dvh;
       overflow-y: auto; overscroll-behavior: contain;
     }
+    #planMemberModal:focus { outline: none; }
+    #planMemberModal .summary { align-items: flex-start; }
+    #planMemberModal .modal-actions { max-width: 100%; }
+    .plan-member-info { min-width: 0; }
+    .plan-member-balance { margin-bottom: 0; font-size: 14px; }
+    .plan-member-line { color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .plan-member-net { font-size: 13px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+    .plan-member-entry-right .small-actions { margin-top: 6px; }
+    .plan-balance-row {
+      width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 15px;
+      padding: 14px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+      background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: 400;
+    }
+    .plan-balance-row:last-child { border-bottom: 0; }
+    .plan-balance-row:hover .plan-balance-chevron, .plan-balance-row:focus-visible .plan-balance-chevron { color: var(--accent); }
+    .plan-balance-row .amount { margin-bottom: 0; }
+    .plan-balance-end { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-align: right; }
+    .plan-balance-chevron { color: var(--muted); font-size: 20px; line-height: 1; }
     .expense > div:first-child { min-width: 0; overflow-wrap: anywhere; }
     .expense button { max-width: 100%; }
     @media (max-width: 600px) {
-      #personModal { padding: 16px; }
+      #personModal, #planMemberModal { padding: 16px; }
       .modal-actions { justify-content: flex-start; }
     }
     @media (max-width: 360px) {
@@ -675,6 +693,7 @@
   </nav>
 
   <dialog id="personModal"></dialog>
+  <dialog id="planMemberModal" tabindex="-1"></dialog>
 
   <dialog id="calcModal" tabindex="-1" aria-labelledby="calcTitle">
     <div class="calc-sheet">
@@ -734,6 +753,8 @@
     let tripEntries = [];
     let selectedTripId = null;
     let editingTripEntryId = null;
+    let planMemberKey = null;
+    let planMemberReopenKey = null;
     let tripFormMembers = ["You"];
     let tripEditMembers = [];
     let tripEditLockedKeys = new Set();
@@ -764,6 +785,8 @@
 
     function switchView(view) {
       if (!VIEW_IDS[view]) view = "expenses";
+      const planMemberModal = $("planMemberModal");
+      if (planMemberModal.open) planMemberModal.close();
       activeView = view;
       Object.entries(VIEW_IDS).forEach(([name, id]) => {
         $(id).classList.toggle("hidden", name !== view);
@@ -1437,13 +1460,17 @@
       await loadPeople();
     }
 
+    function openWhatsAppMessage(message) {
+      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+    }
+
     function shareReminder(key) {
       const group = groupPeople().get(key);
       if (!group) return;
       const rounded = Math.round(group.balance * 100) / 100;
       if (rounded <= 0) return;
       const message = `Hi ${group.name}, a reminder: you owe me ${formatMoney(rounded)}.`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+      openWhatsAppMessage(message);
     }
 
     function renderPersonDetail(key) {
@@ -1790,6 +1817,16 @@
       return tripEntries.filter((entry) => String(entry.trip_id) === String(tripId));
     }
 
+    function sortTripEntriesNewest(entries) {
+      return entries.slice().sort((a, b) => {
+        const dateCompare = String(b.date || "").localeCompare(String(a.date || ""));
+        if (dateCompare !== 0) return dateCompare;
+        const idDiff = Number(b.id) - Number(a.id);
+        if (Number.isFinite(idDiff) && idDiff !== 0) return idDiff;
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+    }
+
     function renderMemberChips(containerId, members, lockedKeys) {
       const container = $(containerId);
       const fragment = document.createDocumentFragment();
@@ -2011,6 +2048,16 @@
       else element.textContent = "settled";
     }
 
+    function renderPlanBalance(element, name, balance) {
+      const colorClass = balance > 0 ? "money-owed" : balance < 0 ? "money-owe" : "money-settled";
+      element.classList.remove("money-owed", "money-owe", "money-settled");
+      element.classList.add(colorClass);
+      const isYou = String(name).toLowerCase() === "you";
+      if (balance > 0) element.textContent = isYou ? `you get ${formatPaise(balance)}` : `gets ${formatPaise(balance)}`;
+      else if (balance < 0) element.textContent = isYou ? `you owe ${formatPaise(-balance)}` : `owes ${formatPaise(-balance)}`;
+      else element.textContent = "settled";
+    }
+
     function renderTripList() {
       if (!trips.length) {
         renderTripMessage("tripList", "No plans yet. Add your first plan above.");
@@ -2055,23 +2102,25 @@
       const balances = computeTripBalances(trip, entries);
       const balanceFragment = document.createDocumentFragment();
       balances.forEach(({ name, balance }) => {
-        const row = document.createElement("div");
-        row.className = "expense";
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "plan-balance-row";
+        row.addEventListener("click", () => openPlanMemberModal(name));
         const left = document.createElement("div");
         const title = document.createElement("div");
         title.className = "expense-title";
         title.textContent = name;
         left.appendChild(title);
         const right = document.createElement("div");
-        right.className = "expense-right";
+        right.className = "plan-balance-end";
         const amount = document.createElement("div");
-        const colorClass = balance > 0 ? "money-owed" : balance < 0 ? "money-owe" : "money-settled";
-        amount.className = `amount ${colorClass}`;
-        const isYou = name.toLowerCase() === "you";
-        if (balance > 0) amount.textContent = isYou ? `you get ${formatPaise(balance)}` : `gets ${formatPaise(balance)}`;
-        else if (balance < 0) amount.textContent = isYou ? `you owe ${formatPaise(-balance)}` : `owes ${formatPaise(-balance)}`;
-        else amount.textContent = "settled";
-        right.appendChild(amount);
+        amount.className = "amount";
+        renderPlanBalance(amount, name, balance);
+        const chevron = document.createElement("span");
+        chevron.className = "plan-balance-chevron";
+        chevron.setAttribute("aria-hidden", "true");
+        chevron.textContent = "›";
+        right.append(amount, chevron);
         row.append(left, right);
         balanceFragment.appendChild(row);
       });
@@ -2112,13 +2161,7 @@
         $("tripSuggestions").replaceChildren(suggestionFragment);
       }
 
-      const history = entries.slice().sort((a, b) => {
-        const dateCompare = String(b.date || "").localeCompare(String(a.date || ""));
-        if (dateCompare !== 0) return dateCompare;
-        const idDiff = Number(b.id) - Number(a.id);
-        if (Number.isFinite(idDiff) && idDiff !== 0) return idDiff;
-        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
-      });
+      const history = sortTripEntriesNewest(entries);
       if (!history.length) {
         renderTripMessage("tripHistory", "No entries yet.");
       } else {
@@ -2178,9 +2221,339 @@
         });
         $("tripHistory").replaceChildren(historyFragment);
       }
+
+      if ($("planMemberModal").open && planMemberKey) renderPlanMemberDetail();
     }
 
+    function closePlanMemberModal() {
+      const modal = $("planMemberModal");
+      if (modal.open) modal.close();
+      planMemberKey = null;
+    }
+
+    function findPlanMemberName(trip, name) {
+      if (!trip || !name) return null;
+      const target = String(name).trim().toLowerCase();
+      if (!target) return null;
+      return tripMembers(trip).find((member) => member.toLowerCase() === target) || null;
+    }
+
+    function planEntryMemberEffect(entry, memberKey) {
+      const amount = toPaise(entry.amount);
+      const key = String(memberKey || "").toLowerCase();
+      const payerKey = String(entry.paid_by || "").trim().toLowerCase();
+      const isPayer = payerKey === key;
+      const split = Array.isArray(entry.split_among) ? entry.split_among : [];
+      const count = split.length;
+      let inSplit = false;
+      let sharePaise = 0;
+      if (count) {
+        const base = Math.floor(amount / count);
+        const remainder = amount - base * count;
+        split.forEach((rawName, index) => {
+          if (String(rawName || "").trim().toLowerCase() === key) {
+            inSplit = true;
+            sharePaise += base + (index < remainder ? 1 : 0);
+          }
+        });
+      }
+      const paidPaise = isPayer ? amount : 0;
+      return {
+        involved: isPayer || inSplit,
+        isPayer,
+        inSplit,
+        paidPaise,
+        sharePaise,
+        netPaise: paidPaise - sharePaise
+      };
+    }
+
+    function setPlanMemberBusy(busy) {
+      const modal = $("planMemberModal");
+      if (!modal.open) return;
+      modal.querySelectorAll("button").forEach((button) => {
+        button.disabled = busy;
+      });
+    }
+
+    function openPlanMemberModal(name) {
+      const trip = getSelectedTrip();
+      const memberName = findPlanMemberName(trip, name);
+      if (!memberName) return;
+      planMemberReopenKey = null;
+      planMemberKey = memberName.toLowerCase();
+      renderPlanMemberDetail();
+    }
+
+    function reopenPlanMemberModal(key) {
+      planMemberReopenKey = null;
+      const trip = getSelectedTrip();
+      const memberName = findPlanMemberName(trip, key);
+      if (!memberName) return;
+      planMemberKey = memberName.toLowerCase();
+      renderPlanMemberDetail();
+    }
+
+    function startPlanMemberAddExpense(name) {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      const memberName = findPlanMemberName(trip, name);
+      planMemberReopenKey = null;
+      $("planMemberModal").close();
+      resetTripEntryForm(trip);
+      if (memberName) {
+        const option = [...$("tripEntryPaidBy").options].find((item) => item.value.toLowerCase() === memberName.toLowerCase());
+        if (option) $("tripEntryPaidBy").value = option.value;
+      }
+      setStatus("tripEntryStatus", "");
+      setTripEntryPanelOpen(true);
+      scrollToFormPanel("tripEntryFormPanel");
+      $("tripEntryTitle").focus({ preventScroll: true });
+    }
+
+    function sharePlanMemberReminder(name) {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      const memberName = findPlanMemberName(trip, name);
+      if (!memberName || memberName.toLowerCase() === "you") return;
+      const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
+      const member = balances.find((item) => item.name.toLowerCase() === memberName.toLowerCase());
+      if (!member || member.balance >= 0) return;
+      const memberKey = memberName.toLowerCase();
+      const suggestions = computeSuggestedPayments(balances).filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      if (!suggestions.length) return;
+      const parts = suggestions.map((suggestion) => {
+        const recipient = suggestion.to.toLowerCase() === "you" ? "me" : suggestion.to;
+        return `please pay ${formatPaise(suggestion.amountPaise)} to ${recipient}`;
+      });
+      openWhatsAppMessage(`Hi ${memberName}, for ${trip.name}: ${parts.join("; ")}`);
+    }
+
+    async function settlePlanMember(name) {
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip) return;
+      const memberName = findPlanMemberName(trip, name);
+      if (!memberName) return;
+      const memberKey = memberName.toLowerCase();
+      const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
+      const suggestions = computeSuggestedPayments(balances).filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      if (!suggestions.length) return;
+      const message = suggestions
+        .map((suggestion) => `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)
+        .join("\n");
+      if (!confirm(message)) return;
+      const uid = user.id;
+      const modal = $("planMemberModal");
+      setStatus("planMemberStatus", "Saving settlements…");
+      setPlanMemberBusy(true);
+      const date = todayString();
+      const rows = suggestions.map((suggestion) => ({
+        user_id: uid,
+        trip_id: trip.id,
+        kind: "settlement",
+        title: "Settlement",
+        amount: paiseAmount(suggestion.amountPaise),
+        paid_by: suggestion.from,
+        split_among: [suggestion.to],
+        date,
+        category: null
+      }));
+      const { error } = await db.from("trip_entries").insert(rows);
+      if (!currentUser || currentUser.id !== uid) return;
+      if (error) {
+        if (modal.open) {
+          setPlanMemberBusy(false);
+          if ($("planMemberStatus")) setStatus("planMemberStatus", error.message, true);
+        } else {
+          setStatus("tripDetailStatus", error.message, true);
+        }
+        return;
+      }
+      setStatus("tripSettleStatus", "Settlements recorded.");
+      await loadTrips();
+      if (!currentUser || currentUser.id !== uid) return;
+      if (modal.open && $("planMemberStatus")) setStatus("planMemberStatus", "Settlements recorded.");
+    }
+
+    function renderPlanMemberDetail() {
+      const modal = $("planMemberModal");
+      const trip = getSelectedTrip();
+      if (!trip || !planMemberKey) {
+        if (modal.open) modal.close();
+        return;
+      }
+      const entries = tripEntriesFor(trip.id);
+      const balances = computeTripBalances(trip, entries);
+      const member = balances.find((item) => item.name.toLowerCase() === planMemberKey);
+      if (!member) {
+        if (modal.open) modal.close();
+        return;
+      }
+      const memberName = member.name;
+      const memberKey = memberName.toLowerCase();
+      const isYou = memberKey === "you";
+      const suggestions = computeSuggestedPayments(balances);
+      const memberSuggestions = suggestions.filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      const fragment = document.createDocumentFragment();
+
+      const head = document.createElement("div");
+      head.className = "summary";
+      const info = document.createElement("div");
+      info.className = "plan-member-info";
+      const name = document.createElement("div");
+      name.className = "expense-title";
+      name.textContent = memberName;
+      const balance = document.createElement("div");
+      balance.className = "amount plan-member-balance";
+      renderPlanBalance(balance, memberName, member.balance);
+      info.append(name, balance);
+
+      const headActions = document.createElement("div");
+      headActions.className = "modal-actions";
+      const addExpense = document.createElement("button");
+      addExpense.type = "button";
+      addExpense.textContent = "+ Add expense";
+      addExpense.addEventListener("click", () => startPlanMemberAddExpense(memberName));
+      headActions.appendChild(addExpense);
+      if (memberSuggestions.length) {
+        const settle = document.createElement("button");
+        settle.type = "button";
+        settle.className = "secondary";
+        settle.textContent = "Settle";
+        settle.addEventListener("click", () => settlePlanMember(memberName));
+        headActions.appendChild(settle);
+      }
+      if (!isYou && member.balance < 0) {
+        const share = document.createElement("button");
+        share.type = "button";
+        share.className = "secondary";
+        share.textContent = "Share reminder";
+        share.addEventListener("click", () => sharePlanMemberReminder(memberName));
+        headActions.appendChild(share);
+      }
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "secondary";
+      close.textContent = "Close";
+      close.addEventListener("click", () => modal.close());
+      headActions.appendChild(close);
+      head.append(info, headActions);
+      fragment.appendChild(head);
+
+      const status = document.createElement("p");
+      status.id = "planMemberStatus";
+      status.className = "status";
+      status.setAttribute("role", "status");
+      fragment.appendChild(status);
+
+      const history = sortTripEntriesNewest(entries.filter((entry) => planEntryMemberEffect(entry, memberKey).involved));
+      if (!history.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No entries yet.";
+        fragment.appendChild(empty);
+      } else {
+        history.forEach((entry) => {
+          const effect = planEntryMemberEffect(entry, memberKey);
+          const row = document.createElement("div");
+          row.className = "expense";
+          const left = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "expense-title";
+          title.textContent = entry.title;
+          left.appendChild(title);
+          const splitNames = Array.isArray(entry.split_among) ? entry.split_among.map((item) => String(item)) : [];
+          const note = document.createElement("div");
+          note.className = "expense-note";
+          note.textContent = entry.kind === "settlement"
+            ? `${entry.paid_by} paid ${splitNames.join(", ")}`
+            : `Paid by ${entry.paid_by}`;
+          left.appendChild(note);
+          const date = document.createElement("div");
+          date.className = "expense-date";
+          date.textContent = new Date(entry.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+          const categoryValue = entry.category == null ? "" : String(entry.category).trim();
+          if (categoryValue) {
+            date.append(" · ");
+            const category = document.createElement("span");
+            category.className = "expense-category";
+            category.textContent = categoryValue;
+            date.appendChild(category);
+          }
+          left.appendChild(date);
+
+          const right = document.createElement("div");
+          right.className = "expense-right plan-member-entry-right";
+          if (effect.isPayer) {
+            const paid = document.createElement("div");
+            paid.className = "plan-member-line";
+            paid.textContent = `Paid ${formatPaise(effect.paidPaise)}`;
+            right.appendChild(paid);
+          }
+          if (effect.inSplit) {
+            const share = document.createElement("div");
+            share.className = "plan-member-line";
+            share.textContent = `Share ${formatPaise(effect.sharePaise)}`;
+            right.appendChild(share);
+          }
+          const net = document.createElement("div");
+          const netClass = effect.netPaise > 0 ? "money-owed" : effect.netPaise < 0 ? "money-owe" : "money-settled";
+          net.className = `plan-member-net ${netClass}`;
+          const netAmount = effect.netPaise > 0 ? `+${formatPaise(effect.netPaise)}` : formatPaise(effect.netPaise);
+          net.textContent = `Net ${netAmount}`;
+          right.appendChild(net);
+          const actions = document.createElement("div");
+          actions.className = "small-actions";
+          if (entry.kind === "expense") {
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.className = "secondary";
+            edit.textContent = "Edit";
+            edit.addEventListener("click", () => {
+              planMemberReopenKey = memberKey;
+              modal.close();
+              startEditTripEntry(entry);
+            });
+            actions.appendChild(edit);
+          }
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "danger";
+          del.textContent = "Delete";
+          del.addEventListener("click", () => deleteTripEntry(entry, del, true));
+          actions.appendChild(del);
+          right.appendChild(actions);
+          row.append(left, right);
+          fragment.appendChild(row);
+        });
+      }
+
+      const wasOpen = modal.open;
+      modal.replaceChildren(fragment);
+      if (!wasOpen) modal.showModal();
+      else modal.focus({ preventScroll: true });
+    }
+
+    $("planMemberModal").addEventListener("close", () => {
+      planMemberKey = null;
+    });
+
+    $("planMemberModal").addEventListener("click", (event) => {
+      const modal = $("planMemberModal");
+      if (event.target !== modal) return;
+      const rect = modal.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) modal.close();
+    });
+
     function resetTripDetailState(trip) {
+      planMemberReopenKey = null;
+      closePlanMemberModal();
       resetTripEntryForm(trip || null);
       setTripEntryPanelOpen(false);
       resetTripEditForm();
@@ -2274,6 +2647,11 @@
       tripCategories = [];
       selectedTripId = null;
       editingTripEntryId = null;
+      planMemberReopenKey = null;
+      const planModal = $("planMemberModal");
+      if (planModal.open) planModal.close();
+      planMemberKey = null;
+      planModal.replaceChildren();
       tripDeleteSaving = false;
       tripFormMembers = ["You"];
       tripEditMembers = [];
@@ -2436,28 +2814,41 @@
       $("tripEntryTitle").focus({ preventScroll: true });
     }
 
-    async function deleteTripEntry(entry, button) {
+    async function deleteTripEntry(entry, button, fromMemberModal = false) {
       const user = currentUser;
       const trip = getSelectedTrip();
       if (!user || !trip || !entry) return;
       const label = entry.kind === "settlement" ? "settlement" : "expense";
       if (!confirm(`Delete this ${label}?`)) return;
       const uid = user.id;
-      if (button) button.disabled = true;
-      setStatus("tripDetailStatus", `Deleting ${label}…`);
+      const modal = $("planMemberModal");
+      const inModal = fromMemberModal && modal.open;
+      if (inModal) setPlanMemberBusy(true);
+      else if (button) button.disabled = true;
+      setStatus(inModal ? "planMemberStatus" : "tripDetailStatus", `Deleting ${label}…`);
       const { error } = await db.from("trip_entries").delete().eq("id", entry.id).eq("user_id", uid);
       if (!currentUser || currentUser.id !== uid) return;
       if (error) {
-        if (button) button.disabled = false;
-        setStatus("tripDetailStatus", error.message, true);
+        if (inModal && modal.open) {
+          setPlanMemberBusy(false);
+          if ($("planMemberStatus")) setStatus("planMemberStatus", error.message, true);
+        } else {
+          if (button) button.disabled = false;
+          setStatus("tripDetailStatus", error.message, true);
+        }
         return;
       }
       if (String(editingTripEntryId) === String(entry.id)) {
         resetTripEntryForm(getSelectedTrip());
         setTripEntryPanelOpen(false);
       }
-      setStatus("tripDetailStatus", entry.kind === "settlement" ? "Settlement deleted." : "Expense deleted.");
+      const successMessage = entry.kind === "settlement" ? "Settlement deleted." : "Expense deleted.";
+      setStatus("tripDetailStatus", successMessage);
       await loadTrips();
+      if (!currentUser || currentUser.id !== uid) return;
+      if (inModal && modal.open && $("planMemberStatus")) {
+        setStatus("planMemberStatus", successMessage);
+      }
     }
 
     $("tripFormToggle").addEventListener("click", () => {
@@ -2608,17 +2999,24 @@
       const trip = getSelectedTrip();
       if (!trip) return;
       if ($("tripEntryFormPanel").classList.contains("is-open")) {
+        const reopenKey = planMemberReopenKey;
+        planMemberReopenKey = null;
         resetTripEntryForm(trip);
         setTripEntryPanelOpen(false);
+        if (reopenKey) reopenPlanMemberModal(reopenKey);
       } else {
+        planMemberReopenKey = null;
         resetTripEntryForm(trip);
         setTripEntryPanelOpen(true);
         $("tripEntryTitle").focus({ preventScroll: true });
       }
     });
     $("tripEntryCancelEditBtn").addEventListener("click", () => {
+      const reopenKey = planMemberReopenKey;
+      planMemberReopenKey = null;
       resetTripEntryForm(getSelectedTrip());
       setTripEntryPanelOpen(false);
+      if (reopenKey) reopenPlanMemberModal(reopenKey);
     });
     $("tripEntryForm").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -2648,6 +3046,7 @@
       }
       const uid = user.id;
       const wasEditing = editingTripEntryId !== null;
+      const reopenPlanMember = wasEditing ? planMemberReopenKey : null;
       $("tripEntrySaveBtn").disabled = true;
       setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : "Adding expense…");
       const payload = {
@@ -2671,9 +3070,12 @@
         return;
       }
       resetTripEntryForm(getSelectedTrip() || trip);
+      planMemberReopenKey = null;
       setTripEntryPanelOpen(false);
       setStatus("tripEntryStatus", wasEditing ? "Expense updated." : "Expense added.");
       await loadTrips();
+      if (!currentUser || currentUser.id !== uid) return;
+      if (reopenPlanMember) reopenPlanMemberModal(reopenPlanMember);
     });
 
     const calcModal = $("calcModal");
