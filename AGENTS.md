@@ -22,6 +22,7 @@
 - Only the Supabase URL and publishable key may appear in client code.
 - Every user table needs RLS limiting rows to `auth.uid()`.
 - Render user text with `textContent`, never `innerHTML`.
+- Empty `.status` lines inside `.panel` take no space. Clear a form's status message when the user closes that form.
 - Don't run or suggest destructive SQL without asking first.
 - A new user-owned table must also be added to the admin delete action.
 - If the schema changes, update `supabase-schema.sql` and this file.

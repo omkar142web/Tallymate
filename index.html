@@ -101,6 +101,7 @@
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
     .hidden { display: none !important; }
     .status { color: var(--muted); min-height: 22px; margin: 12px 0 0; font-size: 13px; }
+    .panel > .status:empty { min-height: 0; margin: 0; }
     .logged-out header { display: none; }
     .logged-out .wrap {
       width: min(420px, 100%); min-height: 100vh; min-height: 100dvh;
@@ -901,6 +902,7 @@
       if ($("expenseFormPanel").classList.contains("is-open")) {
         resetForm();
         setExpensePanelOpen(false);
+        setStatus("appStatus", "");
       } else {
         setExpensePanelOpen(true);
         $("title").focus({ preventScroll: true });
@@ -911,6 +913,7 @@
       if ($("personFormPanel").classList.contains("is-open")) {
         resetPersonForm();
         setPersonPanelOpen(false);
+        setStatus("peopleStatus", "");
       } else {
         setPersonPanelOpen(true);
         $("personName").focus({ preventScroll: true });
@@ -1093,6 +1096,7 @@
     $("cancelEditBtn").addEventListener("click", () => {
       resetForm();
       setExpensePanelOpen(false);
+      setStatus("appStatus", "");
     });
 
     $("expenseForm").addEventListener("submit", async (event) => {
@@ -3058,6 +3062,7 @@
       if ($("tripFormPanel").classList.contains("is-open")) {
         resetNewTripForm();
         setTripFormOpen(false);
+        setStatus("tripsStatus", "");
       } else {
         resetNewTripForm();
         setTripFormOpen(true);
@@ -3106,6 +3111,7 @@
       if ($("tripEditPanel").classList.contains("is-open")) {
         resetTripEditForm();
         setTripEditPanelOpen(false);
+        setStatus("tripDetailStatus", "");
       } else {
         openTripEditForm();
       }
@@ -3158,6 +3164,7 @@
       if ($("tripDeletePanel").classList.contains("is-open")) {
         resetTripDeleteForm();
         setTripDeletePanelOpen(false);
+        setStatus("tripDetailStatus", "");
       } else {
         openTripDeleteForm();
       }
@@ -3206,6 +3213,7 @@
         planMemberReopenKey = null;
         resetTripEntryForm(trip);
         setTripEntryPanelOpen(false);
+        setStatus("tripEntryStatus", "");
         if (reopenKey) reopenPlanMemberModal(reopenKey);
       } else {
         planMemberReopenKey = null;
@@ -3228,6 +3236,7 @@
       planMemberReopenKey = null;
       resetTripEntryForm(getSelectedTrip());
       setTripEntryPanelOpen(false);
+      setStatus("tripEntryStatus", "");
       if (reopenKey) reopenPlanMemberModal(reopenKey);
     });
     $("tripEntryForm").addEventListener("submit", async (event) => {
