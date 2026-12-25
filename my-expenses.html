@@ -36,6 +36,32 @@
     .collapsible-inner { min-height: 0; overflow: hidden; }
     .collapsible.is-open.is-overflow-visible .collapsible-inner { overflow: visible; }
     .collapsible-content { padding-top: 18px; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; min-height: 32px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+      padding: 6px 10px; border-radius: 999px; background: var(--panel2);
+      border: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere;
+    }
+    .chip.is-locked { color: var(--muted); }
+    .chip-remove {
+      width: 20px; height: 20px; padding: 0; display: grid; place-items: center;
+      border-radius: 50%; background: transparent; color: var(--muted); font-size: 15px; line-height: 1;
+    }
+    .chip-remove:hover, .chip-remove:focus-visible { color: var(--danger); background: rgba(255, 107, 117, .12); }
+    .member-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+    .member-add-row button { padding: 11px 14px; }
+    .checkbox-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+    .checkbox-item {
+      display: flex; align-items: center; gap: 8px; margin: 0;
+      color: var(--text); font-size: 14px; cursor: pointer; overflow-wrap: anywhere;
+    }
+    .checkbox-item input[type="checkbox"] {
+      width: 16px; height: 16px; padding: 0; flex: 0 0 auto; accent-color: var(--accent);
+    }
+    .trip-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .trip-detail-name { margin: 0; overflow-wrap: anywhere; }
+    .trip-detail-actions { margin-top: 0; margin-bottom: 14px; }
+    .trip-hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .form-grid .full { grid-column: 1 / -1; }
     label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
@@ -139,6 +165,7 @@
       header { align-items: flex-start; }
       .summary { align-items: flex-start; flex-direction: column; }
       .expense { align-items: flex-start; }
+      .checkbox-grid { grid-template-columns: 1fr; }
     }
     @supports selector(::-webkit-scrollbar) {
       ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -369,9 +396,160 @@
       </section>
 
       <section id="tripsView" class="view hidden">
-        <section class="panel">
-          <h2>Trips</h2>
-          <p class="empty">Coming soon</p>
+        <section id="tripListView">
+          <section class="panel form-panel">
+            <button id="tripFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="tripFormPanel">New trip</button>
+            <div id="tripFormPanel" class="collapsible" inert>
+              <div class="collapsible-inner">
+                <div class="collapsible-content">
+                  <h2>Trip details</h2>
+                  <form id="tripForm">
+                    <div class="form-grid">
+                      <div class="full">
+                        <label for="tripName">Trip name</label>
+                        <input id="tripName" maxlength="60" placeholder="e.g. Goa trip" required />
+                      </div>
+                      <div class="full">
+                        <label>Members</label>
+                        <div id="tripMemberChips" class="chip-list"></div>
+                        <div class="member-add-row">
+                          <input id="tripMemberInput" autocomplete="off" maxlength="30" placeholder="Add member name" aria-label="Member name" />
+                          <button id="tripMemberAddBtn" type="button" class="secondary">Add</button>
+                        </div>
+                        <div id="tripMemberStatus" class="status" role="status"></div>
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button id="tripSaveBtn" type="submit">Create trip</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            <p id="tripsStatus" class="status" role="status"></p>
+          </section>
+
+          <section class="panel">
+            <h2>Your trips</h2>
+            <div id="tripList"><div class="empty">Loading trips…</div></div>
+          </section>
+        </section>
+
+        <section id="tripDetailView" class="hidden">
+          <section class="panel">
+            <div class="trip-header">
+              <button id="tripBackBtn" type="button" class="secondary">Back</button>
+              <h2 id="tripDetailName" class="trip-detail-name"></h2>
+            </div>
+            <div class="actions trip-detail-actions">
+              <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripEditPanel">Edit trip</button>
+              <button id="tripDeleteToggle" type="button" class="danger" aria-expanded="false" aria-controls="tripDeletePanel">Delete trip</button>
+            </div>
+            <div id="tripEditPanel" class="collapsible" inert>
+              <div class="collapsible-inner">
+                <div class="collapsible-content">
+                  <form id="tripEditForm">
+                    <div class="form-grid">
+                      <div class="full">
+                        <label for="tripEditName">Trip name</label>
+                        <input id="tripEditName" maxlength="60" required />
+                      </div>
+                      <div class="full">
+                        <label>Members</label>
+                        <div id="tripEditMemberChips" class="chip-list"></div>
+                        <div class="member-add-row">
+                          <input id="tripEditMemberInput" autocomplete="off" maxlength="30" placeholder="Add member name" aria-label="Add member name" />
+                          <button id="tripEditMemberAddBtn" type="button" class="secondary">Add</button>
+                        </div>
+                        <div id="tripEditMemberStatus" class="status" role="status"></div>
+                        <div class="trip-hint">Members with entries cannot be removed.</div>
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button id="tripEditSaveBtn" type="submit">Save changes</button>
+                      <button id="tripEditCancelBtn" type="button" class="secondary">Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            <div id="tripDeletePanel" class="collapsible" inert>
+              <div class="collapsible-inner">
+                <div class="collapsible-content">
+                  <form id="tripDeleteForm">
+                    <label for="tripDeleteName">Type the trip name to confirm deletion</label>
+                    <input id="tripDeleteName" autocomplete="off" maxlength="60" />
+                    <div class="actions">
+                      <button id="tripDeleteConfirmBtn" type="submit" class="danger" disabled>Delete trip</button>
+                      <button id="tripDeleteCancelBtn" type="button" class="secondary">Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            <p id="tripDetailStatus" class="status" role="status"></p>
+          </section>
+
+          <section class="panel form-panel">
+            <button id="tripEntryFormToggle" class="form-toggle" type="button" aria-expanded="false" aria-controls="tripEntryFormPanel">Add expense</button>
+            <div id="tripEntryFormPanel" class="collapsible" inert>
+              <div class="collapsible-inner">
+                <div class="collapsible-content">
+                  <h2 id="tripEntryFormHeading">Add expense</h2>
+                  <form id="tripEntryForm">
+                    <div class="form-grid">
+                      <div class="full">
+                        <label for="tripEntryTitle">Expense title</label>
+                        <input id="tripEntryTitle" maxlength="120" placeholder="e.g. Hotel" required />
+                      </div>
+                      <div>
+                        <label for="tripEntryAmount">Amount (₹)</label>
+                        <input id="tripEntryAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                      </div>
+                      <div>
+                        <label for="tripEntryDate">Date</label>
+                        <input id="tripEntryDate" type="date" required />
+                      </div>
+                      <div>
+                        <label for="tripEntryPaidBy">Paid by</label>
+                        <select id="tripEntryPaidBy" required></select>
+                      </div>
+                      <div class="full category-suggest-wrap">
+                        <label for="tripEntryCategory">Category (optional)</label>
+                        <input id="tripEntryCategory" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
+                        <div id="tripEntryCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
+                      </div>
+                      <div class="full">
+                        <label>Shared by</label>
+                        <div id="tripEntrySplit" class="checkbox-grid"></div>
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button id="tripEntrySaveBtn" type="submit">Add expense</button>
+                      <button id="tripEntryCancelEditBtn" type="button" class="secondary hidden">Cancel edit</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+            <p id="tripEntryStatus" class="status" role="status"></p>
+          </section>
+
+          <section class="panel">
+            <h2>Balances</h2>
+            <div id="tripBalances"></div>
+          </section>
+
+          <section class="panel">
+            <h2>Suggested payments</h2>
+            <div id="tripSuggestions"></div>
+            <p id="tripSettleStatus" class="status" role="status"></p>
+          </section>
+
+          <section class="panel">
+            <h2>History</h2>
+            <div id="tripHistory"></div>
+          </section>
         </section>
       </section>
     </section>
@@ -426,7 +604,20 @@
     let personSuggestIndex = -1;
     let expenseCategories = [];
     let personCategories = [];
+    let tripCategories = [];
+    let trips = [];
+    let tripEntries = [];
+    let selectedTripId = null;
+    let editingTripEntryId = null;
+    let tripFormMembers = ["You"];
+    let tripEditMembers = [];
+    let tripEditLockedKeys = new Set();
+    let tripDeleteSaving = false;
     const PERSON_PAGE_SIZE = 1000;
+    const TRIP_PAGE_SIZE = 1000;
+    const TRIP_MAX_MEMBERS = 20;
+    const TRIP_MEMBER_MAX_LENGTH = 30;
+    const TRIP_NAME_MAX_LENGTH = 60;
     const MAX_PERSON_SUGGESTIONS = 5;
     const PERSON_TYPE_LABELS = { lent: "Lent", borrowed: "Borrowed", got_back: "Got back", paid_back: "Paid back" };
     const PERSON_TYPE_MONEY_CLASSES = { lent: "money-owed", borrowed: "money-owe", got_back: "money-repaid", paid_back: "money-repaid" };
@@ -537,6 +728,7 @@
       switchView("expenses");
       loadExpenses();
       loadPeople();
+      loadTrips();
     }
 
     function showLoggedOut() {
@@ -544,6 +736,7 @@
       editingId = null;
       expenseCategories = [];
       personCategories = [];
+      tripCategories = [];
       document.body.classList.add("logged-out");
       $("authPanel").classList.remove("hidden");
       $("appPanel").classList.add("hidden");
@@ -552,6 +745,7 @@
       setExpensePanelOpen(false);
       clearPeople();
       setPersonPanelOpen(false);
+      clearTrips();
       setStatus("appStatus", "");
       switchView("expenses");
     }
@@ -762,7 +956,7 @@
     function allCategoryOptions() {
       const seen = new Set(DEFAULT_CATEGORIES.map((name) => name.toLowerCase()));
       const own = [];
-      [...expenseCategories, ...personCategories].forEach((name) => {
+      [...expenseCategories, ...personCategories, ...tripCategories].forEach((name) => {
         const key = name.toLowerCase();
         if (seen.has(key)) return;
         seen.add(key);
@@ -885,8 +1079,10 @@
 
     const expenseCategorySuggest = setupCategorySuggest("category", "categorySuggest");
     const personCategorySuggest = setupCategorySuggest("personCategory", "personCategorySuggest");
+    const tripCategorySuggest = setupCategorySuggest("tripEntryCategory", "tripEntryCategorySuggest");
     $("expenseForm").addEventListener("reset", expenseCategorySuggest.hide);
     $("personForm").addEventListener("reset", personCategorySuggest.hide);
+    $("tripEntryForm").addEventListener("reset", tripCategorySuggest.hide);
 
     function personKey(name) {
       return String(name || "").trim().toLowerCase();
@@ -1423,6 +1619,889 @@
       setStatus("peopleStatus", wasEditing ? "Transaction updated." : "Transaction added.");
       selectedPersonKey = reopenPerson ? savedKey : null;
       await loadPeople();
+    });
+
+    function todayString() {
+      return new Date().toLocaleDateString("en-CA");
+    }
+
+    function toPaise(value) {
+      return Math.round(Number(value) * 100);
+    }
+
+    function paiseAmount(paise) {
+      return paise / 100;
+    }
+
+    function formatPaise(paise) {
+      return formatMoney(paiseAmount(paise));
+    }
+
+    function normalizeMemberName(value) {
+      return String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    }
+
+    function tripMembers(trip) {
+      const raw = Array.isArray(trip && trip.members) ? trip.members : [];
+      const seen = new Set(["you"]);
+      const rest = [];
+      raw.forEach((member) => {
+        const name = normalizeMemberName(member);
+        const key = name.toLowerCase();
+        if (!name || seen.has(key)) return;
+        seen.add(key);
+        rest.push(name);
+      });
+      return ["You", ...rest];
+    }
+
+    function getSelectedTrip() {
+      if (selectedTripId === null) return null;
+      return trips.find((trip) => String(trip.id) === String(selectedTripId)) || null;
+    }
+
+    function tripEntriesFor(tripId) {
+      return tripEntries.filter((entry) => String(entry.trip_id) === String(tripId));
+    }
+
+    function renderMemberChips(containerId, members, lockedKeys) {
+      const container = $(containerId);
+      const fragment = document.createDocumentFragment();
+      members.forEach((member) => {
+        const key = member.toLowerCase();
+        const fixed = key === "you";
+        const locked = !fixed && lockedKeys && lockedKeys.has(key);
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        if (locked) {
+          chip.classList.add("is-locked");
+          chip.title = "This member has entries and cannot be removed.";
+        }
+        const label = document.createElement("span");
+        label.textContent = member;
+        chip.appendChild(label);
+        if (!fixed && !locked) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "chip-remove";
+          remove.textContent = "×";
+          remove.setAttribute("aria-label", `Remove ${member}`);
+          remove.addEventListener("click", () => {
+            const index = members.findIndex((name) => name.toLowerCase() === key);
+            if (index >= 0) members.splice(index, 1);
+            const statusId = containerId === "tripMemberChips" ? "tripMemberStatus" : "tripEditMemberStatus";
+            setStatus(statusId, "");
+            renderMemberChips(containerId, members, lockedKeys);
+          });
+          chip.appendChild(remove);
+        }
+        fragment.appendChild(chip);
+      });
+      container.replaceChildren(fragment);
+    }
+
+    function addTripMember(members, inputId, statusId, containerId, lockedKeys) {
+      const input = $(inputId);
+      const name = normalizeMemberName(input.value);
+      if (!name) return setStatus(statusId, "Enter a member name.", true), false;
+      if (name.length > TRIP_MEMBER_MAX_LENGTH) return setStatus(statusId, "Member names can be at most 30 characters.", true), false;
+      if (name.toLowerCase() === "you") return setStatus(statusId, "\"You\" is already included.", true), false;
+      if (members.some((member) => member.toLowerCase() === name.toLowerCase())) {
+        return setStatus(statusId, "That member is already added.", true), false;
+      }
+      if (members.length >= TRIP_MAX_MEMBERS) return setStatus(statusId, "A trip can have at most 20 members.", true), false;
+      members.push(name);
+      input.value = "";
+      setStatus(statusId, "");
+      renderMemberChips(containerId, members, lockedKeys);
+      input.focus();
+      return true;
+    }
+
+    function setTripFormOpen(open) {
+      setPanelOpen("tripFormPanel", "tripFormToggle", "New trip", open);
+    }
+
+    function setTripEntryPanelOpen(open) {
+      setPanelOpen("tripEntryFormPanel", "tripEntryFormToggle", "Add expense", open);
+    }
+
+    function setTripEditPanelOpen(open) {
+      setPanelOpen("tripEditPanel", "tripEditToggle", "Edit trip", open);
+    }
+
+    function setTripDeletePanelOpen(open) {
+      setPanelOpen("tripDeletePanel", "tripDeleteToggle", "Delete trip", open);
+    }
+
+    function renderTripMessage(containerId, message) {
+      const div = document.createElement("div");
+      div.className = "empty";
+      div.textContent = message;
+      $(containerId).replaceChildren(div);
+    }
+
+    function resetNewTripForm() {
+      $("tripForm").reset();
+      tripFormMembers = ["You"];
+      renderMemberChips("tripMemberChips", tripFormMembers, new Set());
+      setStatus("tripMemberStatus", "");
+      $("tripSaveBtn").disabled = false;
+    }
+
+    function resetTripEditForm() {
+      $("tripEditForm").reset();
+      tripEditMembers = [];
+      tripEditLockedKeys = new Set();
+      $("tripEditMemberChips").replaceChildren();
+      setStatus("tripEditMemberStatus", "");
+      $("tripEditSaveBtn").disabled = false;
+    }
+
+    function resetTripDeleteForm() {
+      $("tripDeleteForm").reset();
+      tripDeleteSaving = false;
+      $("tripDeleteConfirmBtn").disabled = true;
+    }
+
+    function populateTripEntryMembers(trip, reset) {
+      const members = tripMembers(trip);
+      const paidBy = $("tripEntryPaidBy");
+      const split = $("tripEntrySplit");
+      let prevPaid = "";
+      const prevSplit = new Map();
+      let hadSplit = false;
+      if (!reset) {
+        prevPaid = paidBy.value;
+        const boxes = [...split.querySelectorAll("input[type=\"checkbox\"]")];
+        hadSplit = boxes.length > 0;
+        boxes.forEach((box) => prevSplit.set(box.value.toLowerCase(), box.checked));
+      }
+
+      paidBy.replaceChildren();
+      members.forEach((name) => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        paidBy.appendChild(option);
+      });
+      const matchedPaid = members.find((name) => name.toLowerCase() === prevPaid.toLowerCase());
+      paidBy.value = reset || !matchedPaid ? (members[0] || "") : matchedPaid;
+
+      split.replaceChildren();
+      members.forEach((name) => {
+        const label = document.createElement("label");
+        label.className = "checkbox-item";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = name;
+        const key = name.toLowerCase();
+        box.checked = reset || !hadSplit ? true : (prevSplit.has(key) ? prevSplit.get(key) : true);
+        const text = document.createElement("span");
+        text.textContent = name;
+        label.append(box, text);
+        split.appendChild(label);
+      });
+      $("tripEntryForm").dataset.membersSig = JSON.stringify(members);
+    }
+
+    function resetTripEntryForm(trip) {
+      $("tripEntryForm").reset();
+      editingTripEntryId = null;
+      $("tripEntryFormHeading").textContent = "Add expense";
+      $("tripEntrySaveBtn").textContent = "Add expense";
+      $("tripEntrySaveBtn").disabled = false;
+      $("tripEntryCancelEditBtn").classList.add("hidden");
+      $("tripEntryDate").value = todayString();
+      if (trip) {
+        populateTripEntryMembers(trip, true);
+      } else {
+        $("tripEntryPaidBy").replaceChildren();
+        $("tripEntrySplit").replaceChildren();
+        delete $("tripEntryForm").dataset.membersSig;
+      }
+    }
+
+    function syncTripEntryMembers(trip) {
+      const signature = JSON.stringify(tripMembers(trip));
+      if ($("tripEntryForm").dataset.membersSig !== signature || !$("tripEntryPaidBy").options.length) {
+        populateTripEntryMembers(trip, false);
+      }
+    }
+
+    function computeTripBalances(trip, entries) {
+      const members = tripMembers(trip);
+      const lookup = new Map(members.map((name) => [name.toLowerCase(), name]));
+      const balances = new Map(members.map((name) => [name, 0]));
+      entries.forEach((entry) => {
+        const amount = toPaise(entry.amount);
+        const payer = lookup.get(String(entry.paid_by || "").trim().toLowerCase());
+        if (payer) balances.set(payer, balances.get(payer) + amount);
+        const split = Array.isArray(entry.split_among) ? entry.split_among : [];
+        const count = split.length;
+        if (!count) return;
+        const base = Math.floor(amount / count);
+        const remainder = amount - base * count;
+        split.forEach((rawName, index) => {
+          const name = lookup.get(String(rawName || "").trim().toLowerCase());
+          if (!name) return;
+          const share = base + (index < remainder ? 1 : 0);
+          balances.set(name, balances.get(name) - share);
+        });
+      });
+      return members.map((name) => ({ name, balance: balances.get(name) || 0 }));
+    }
+
+    function computeSuggestedPayments(balances) {
+      const working = balances.map((item, index) => ({ name: item.name, balance: item.balance, index }));
+      const suggestions = [];
+      while (true) {
+        let debtor = null;
+        let creditor = null;
+        working.forEach((item) => {
+          if (item.balance < 0 && (!debtor || item.balance < debtor.balance || (item.balance === debtor.balance && item.index < debtor.index))) {
+            debtor = item;
+          }
+          if (item.balance > 0 && (!creditor || item.balance > creditor.balance || (item.balance === creditor.balance && item.index < creditor.index))) {
+            creditor = item;
+          }
+        });
+        if (!debtor || !creditor) break;
+        const pay = Math.min(-debtor.balance, creditor.balance);
+        suggestions.push({ from: debtor.name, to: creditor.name, amountPaise: pay });
+        debtor.balance += pay;
+        creditor.balance -= pay;
+      }
+      return suggestions;
+    }
+
+    function renderTripBalanceInto(element, trip, entries) {
+      const balances = computeTripBalances(trip, entries);
+      const you = balances.find((item) => item.name.toLowerCase() === "you");
+      const balance = you ? you.balance : 0;
+      element.className = "amount " + (balance > 0 ? "money-owed" : balance < 0 ? "money-owe" : "money-settled");
+      if (balance > 0) element.textContent = `you get ${formatPaise(balance)}`;
+      else if (balance < 0) element.textContent = `you owe ${formatPaise(-balance)}`;
+      else element.textContent = "settled";
+    }
+
+    function renderTripList() {
+      if (!trips.length) {
+        renderTripMessage("tripList", "No trips yet. Add your first trip above.");
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      trips.forEach((trip) => {
+        const entries = tripEntriesFor(trip.id);
+        const totalPaise = entries.reduce((sum, entry) => sum + (entry.kind === "expense" ? toPaise(entry.amount) : 0), 0);
+        const members = tripMembers(trip);
+        const row = document.createElement("div");
+        row.className = "expense";
+        const left = document.createElement("div");
+        const nameBtn = document.createElement("button");
+        nameBtn.type = "button";
+        nameBtn.className = "secondary";
+        nameBtn.textContent = trip.name;
+        nameBtn.addEventListener("click", () => openTrip(trip.id));
+        left.appendChild(nameBtn);
+        const meta = document.createElement("div");
+        meta.className = "expense-date";
+        meta.textContent = `${members.length} ${members.length === 1 ? "member" : "members"} · Total spent ${formatPaise(totalPaise)}`;
+        left.appendChild(meta);
+        const right = document.createElement("div");
+        right.className = "expense-right";
+        const balance = document.createElement("div");
+        renderTripBalanceInto(balance, trip, entries);
+        right.appendChild(balance);
+        row.append(left, right);
+        fragment.appendChild(row);
+      });
+      $("tripList").replaceChildren(fragment);
+    }
+
+    function renderTripDetail() {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      const entries = tripEntriesFor(trip.id);
+      $("tripDetailName").textContent = trip.name;
+      syncTripEntryMembers(trip);
+
+      const balances = computeTripBalances(trip, entries);
+      const balanceFragment = document.createDocumentFragment();
+      balances.forEach(({ name, balance }) => {
+        const row = document.createElement("div");
+        row.className = "expense";
+        const left = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "expense-title";
+        title.textContent = name;
+        left.appendChild(title);
+        const right = document.createElement("div");
+        right.className = "expense-right";
+        const amount = document.createElement("div");
+        const colorClass = balance > 0 ? "money-owed" : balance < 0 ? "money-owe" : "money-settled";
+        amount.className = `amount ${colorClass}`;
+        const isYou = name.toLowerCase() === "you";
+        if (balance > 0) amount.textContent = isYou ? `you get ${formatPaise(balance)}` : `gets ${formatPaise(balance)}`;
+        else if (balance < 0) amount.textContent = isYou ? `you owe ${formatPaise(-balance)}` : `owes ${formatPaise(-balance)}`;
+        else amount.textContent = "settled";
+        right.appendChild(amount);
+        row.append(left, right);
+        balanceFragment.appendChild(row);
+      });
+      $("tripBalances").replaceChildren(balanceFragment);
+
+      const suggestions = computeSuggestedPayments(balances);
+      if (!suggestions.length) {
+        renderTripMessage("tripSuggestions", "No payments needed.");
+      } else {
+        const suggestionFragment = document.createDocumentFragment();
+        suggestions.forEach((suggestion) => {
+          const row = document.createElement("div");
+          row.className = "expense";
+          const left = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "expense-title";
+          title.textContent = `${suggestion.from} pays ${suggestion.to}`;
+          left.appendChild(title);
+          const right = document.createElement("div");
+          right.className = "expense-right";
+          const amount = document.createElement("div");
+          amount.className = "amount";
+          amount.textContent = formatPaise(suggestion.amountPaise);
+          const actions = document.createElement("div");
+          actions.className = "small-actions";
+          const settleBtn = document.createElement("button");
+          settleBtn.type = "button";
+          settleBtn.className = "secondary";
+          settleBtn.textContent = "Settle";
+          settleBtn.addEventListener("click", () => settleTripSuggestion(suggestion, settleBtn));
+          actions.appendChild(settleBtn);
+          right.append(amount, actions);
+          row.append(left, right);
+          suggestionFragment.appendChild(row);
+        });
+        $("tripSuggestions").replaceChildren(suggestionFragment);
+      }
+
+      const history = entries.slice().sort((a, b) => {
+        const dateCompare = String(b.date || "").localeCompare(String(a.date || ""));
+        if (dateCompare !== 0) return dateCompare;
+        const idDiff = Number(b.id) - Number(a.id);
+        if (Number.isFinite(idDiff) && idDiff !== 0) return idDiff;
+        return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+      });
+      if (!history.length) {
+        renderTripMessage("tripHistory", "No entries yet.");
+      } else {
+        const historyFragment = document.createDocumentFragment();
+        history.forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "expense";
+          const left = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "expense-title";
+          title.textContent = entry.title;
+          left.appendChild(title);
+          const splitNames = Array.isArray(entry.split_among) ? entry.split_among.map((name) => String(name)) : [];
+          const note = document.createElement("div");
+          note.className = "expense-note";
+          note.textContent = entry.kind === "settlement"
+            ? `${entry.paid_by} → ${splitNames.join(", ")}`
+            : `Paid by ${entry.paid_by} · Shared by ${splitNames.join(", ")}`;
+          left.appendChild(note);
+          const date = document.createElement("div");
+          date.className = "expense-date";
+          date.textContent = new Date(entry.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+          const categoryValue = entry.category == null ? "" : String(entry.category).trim();
+          if (categoryValue) {
+            date.append(" · ");
+            const category = document.createElement("span");
+            category.className = "expense-category";
+            category.textContent = categoryValue;
+            date.appendChild(category);
+          }
+          left.appendChild(date);
+
+          const right = document.createElement("div");
+          right.className = "expense-right";
+          const amount = document.createElement("div");
+          amount.className = "amount";
+          amount.textContent = formatPaise(toPaise(entry.amount));
+          const actions = document.createElement("div");
+          actions.className = "small-actions";
+          if (entry.kind === "expense") {
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.className = "secondary";
+            edit.textContent = "Edit";
+            edit.addEventListener("click", () => startEditTripEntry(entry));
+            actions.appendChild(edit);
+          }
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "danger";
+          del.textContent = "Delete";
+          del.addEventListener("click", () => deleteTripEntry(entry, del));
+          actions.appendChild(del);
+          right.append(amount, actions);
+          row.append(left, right);
+          historyFragment.appendChild(row);
+        });
+        $("tripHistory").replaceChildren(historyFragment);
+      }
+    }
+
+    function resetTripDetailState(trip) {
+      resetTripEntryForm(trip || null);
+      setTripEntryPanelOpen(false);
+      resetTripEditForm();
+      setTripEditPanelOpen(false);
+      resetTripDeleteForm();
+      setTripDeletePanelOpen(false);
+      setStatus("tripDetailStatus", "");
+      setStatus("tripEntryStatus", "");
+      setStatus("tripSettleStatus", "");
+    }
+
+    function openTrip(id) {
+      const trip = trips.find((item) => String(item.id) === String(id));
+      if (!trip) return;
+      selectedTripId = trip.id;
+      resetTripDetailState(trip);
+      $("tripListView").classList.add("hidden");
+      $("tripDetailView").classList.remove("hidden");
+      renderTripDetail();
+      window.scrollTo(0, 0);
+    }
+
+    function backToTripList() {
+      const trip = getSelectedTrip();
+      resetTripDetailState(trip);
+      selectedTripId = null;
+      $("tripDetailView").classList.add("hidden");
+      $("tripListView").classList.remove("hidden");
+      renderTripList();
+      window.scrollTo(0, 0);
+    }
+
+    async function fetchAllUserRows(table, columns, orders) {
+      const uid = currentUser.id;
+      const all = [];
+      for (let from = 0; ; from += TRIP_PAGE_SIZE) {
+        let query = db.from(table).select(columns).eq("user_id", uid);
+        orders.forEach(([column, options]) => {
+          query = query.order(column, options);
+        });
+        const { data, error } = await query.range(from, from + TRIP_PAGE_SIZE - 1);
+        if (error) return { data: null, error };
+        const rows = data || [];
+        all.push(...rows);
+        if (rows.length < TRIP_PAGE_SIZE) break;
+      }
+      return { data: all, error: null };
+    }
+
+    async function loadTrips() {
+      if (!currentUser) return;
+      const uid = currentUser.id;
+      tripCategories = [];
+      if (selectedTripId === null) renderTripMessage("tripList", "Loading trips…");
+      const [tripsResult, entriesResult] = await Promise.all([
+        fetchAllUserRows("trips", "id, name, members, created_at", [["created_at", { ascending: false }], ["id", { ascending: false }]]),
+        fetchAllUserRows("trip_entries", "id, trip_id, kind, title, amount, paid_by, split_among, date, category, created_at", [["date", { ascending: false }], ["id", { ascending: false }]])
+      ]);
+      if (!currentUser || currentUser.id !== uid) return;
+      const error = tripsResult.error || entriesResult.error;
+      if (error) {
+        trips = [];
+        tripEntries = [];
+        tripCategories = [];
+        selectedTripId = null;
+        resetTripDetailState(null);
+        $("tripDetailView").classList.add("hidden");
+        $("tripListView").classList.remove("hidden");
+        renderTripMessage("tripList", "Could not load trips.");
+        setStatus("tripsStatus", error.message, true);
+        return;
+      }
+      trips = tripsResult.data || [];
+      tripEntries = entriesResult.data || [];
+      tripCategories = collectCategories(tripEntries);
+      if (selectedTripId !== null && !trips.some((trip) => String(trip.id) === String(selectedTripId))) {
+        selectedTripId = null;
+        resetTripDetailState(null);
+        $("tripDetailView").classList.add("hidden");
+        $("tripListView").classList.remove("hidden");
+      }
+      renderTripList();
+      if (selectedTripId !== null) renderTripDetail();
+    }
+
+    function clearTrips() {
+      trips = [];
+      tripEntries = [];
+      tripCategories = [];
+      selectedTripId = null;
+      editingTripEntryId = null;
+      tripDeleteSaving = false;
+      tripFormMembers = ["You"];
+      tripEditMembers = [];
+      tripEditLockedKeys = new Set();
+      resetNewTripForm();
+      resetTripEditForm();
+      resetTripDeleteForm();
+      resetTripEntryForm(null);
+      setTripFormOpen(false);
+      setTripEditPanelOpen(false);
+      setTripDeletePanelOpen(false);
+      setTripEntryPanelOpen(false);
+      $("tripMemberChips").replaceChildren();
+      $("tripList").replaceChildren();
+      $("tripBalances").replaceChildren();
+      $("tripSuggestions").replaceChildren();
+      $("tripHistory").replaceChildren();
+      $("tripDetailName").textContent = "";
+      $("tripListView").classList.remove("hidden");
+      $("tripDetailView").classList.add("hidden");
+      ["tripsStatus", "tripDetailStatus", "tripEntryStatus", "tripSettleStatus", "tripMemberStatus", "tripEditMemberStatus"].forEach((id) => setStatus(id, ""));
+    }
+
+    async function settleTripSuggestion(suggestion, button) {
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip || !button) return;
+      if (!confirm(`Settle ${suggestion.from} → ${suggestion.to} for ${formatPaise(suggestion.amountPaise)}?`)) return;
+      const uid = user.id;
+      button.disabled = true;
+      setStatus("tripSettleStatus", "Saving settlement…");
+      const { error } = await db.from("trip_entries").insert({
+        user_id: uid,
+        trip_id: trip.id,
+        kind: "settlement",
+        title: "Settlement",
+        amount: paiseAmount(suggestion.amountPaise),
+        paid_by: suggestion.from,
+        split_among: [suggestion.to],
+        date: todayString(),
+        category: null
+      });
+      if (!currentUser || currentUser.id !== uid) return;
+      if (error) {
+        button.disabled = false;
+        setStatus("tripSettleStatus", error.message, true);
+        return;
+      }
+      setStatus("tripSettleStatus", "Settlement recorded.");
+      await loadTrips();
+    }
+
+    function openTripEditForm() {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      resetTripDeleteForm();
+      setTripDeletePanelOpen(false);
+      tripEditMembers = tripMembers(trip).slice();
+      const lockedKeys = new Set();
+      tripEntriesFor(trip.id).forEach((entry) => {
+        if (entry.paid_by) lockedKeys.add(String(entry.paid_by).trim().toLowerCase());
+        (Array.isArray(entry.split_among) ? entry.split_among : []).forEach((name) => {
+          lockedKeys.add(String(name).trim().toLowerCase());
+        });
+      });
+      const memberKeys = new Set(tripEditMembers.map((name) => name.toLowerCase()));
+      tripEditLockedKeys = new Set([...lockedKeys].filter((key) => memberKeys.has(key)));
+      $("tripEditForm").reset();
+      $("tripEditName").value = trip.name;
+      $("tripEditSaveBtn").disabled = false;
+      setStatus("tripEditMemberStatus", "");
+      setStatus("tripDetailStatus", "");
+      renderMemberChips("tripEditMemberChips", tripEditMembers, tripEditLockedKeys);
+      setTripEditPanelOpen(true);
+      $("tripEditName").focus({ preventScroll: true });
+    }
+
+    function updateTripDeleteButton() {
+      const trip = getSelectedTrip();
+      const typed = $("tripDeleteName").value.trim();
+      $("tripDeleteConfirmBtn").disabled = tripDeleteSaving || !trip || typed !== trip.name;
+    }
+
+    function openTripDeleteForm() {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      resetTripEditForm();
+      setTripEditPanelOpen(false);
+      resetTripDeleteForm();
+      setStatus("tripDetailStatus", "");
+      setTripDeletePanelOpen(true);
+      updateTripDeleteButton();
+      $("tripDeleteName").focus({ preventScroll: true });
+    }
+
+    function startEditTripEntry(entry) {
+      const trip = getSelectedTrip();
+      if (!trip || entry.kind !== "expense") return;
+      resetTripEntryForm(trip);
+      editingTripEntryId = entry.id;
+      $("tripEntryTitle").value = entry.title;
+      $("tripEntryAmount").value = String(paiseAmount(toPaise(entry.amount)));
+      $("tripEntryDate").value = entry.date;
+      const paidKey = String(entry.paid_by || "").trim().toLowerCase();
+      const paidOption = [...$("tripEntryPaidBy").options].find((option) => option.value.toLowerCase() === paidKey);
+      $("tripEntryPaidBy").value = paidOption ? paidOption.value : ($("tripEntryPaidBy").options[0] ? $("tripEntryPaidBy").options[0].value : "");
+      const splitKeys = new Set((Array.isArray(entry.split_among) ? entry.split_among : []).map((name) => String(name).trim().toLowerCase()));
+      $("tripEntrySplit").querySelectorAll("input[type=\"checkbox\"]").forEach((box) => {
+        box.checked = splitKeys.has(box.value.toLowerCase());
+      });
+      $("tripEntryCategory").value = resolveCategory(entry.category);
+      $("tripEntryFormHeading").textContent = "Edit expense";
+      $("tripEntrySaveBtn").textContent = "Save changes";
+      $("tripEntryCancelEditBtn").classList.remove("hidden");
+      setStatus("tripEntryStatus", "");
+      setTripEntryPanelOpen(true);
+      scrollToFormPanel("tripEntryFormPanel");
+      $("tripEntryTitle").focus({ preventScroll: true });
+    }
+
+    async function deleteTripEntry(entry, button) {
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip || !entry) return;
+      const label = entry.kind === "settlement" ? "settlement" : "expense";
+      if (!confirm(`Delete this ${label}?`)) return;
+      const uid = user.id;
+      if (button) button.disabled = true;
+      setStatus("tripDetailStatus", `Deleting ${label}…`);
+      const { error } = await db.from("trip_entries").delete().eq("id", entry.id).eq("user_id", uid);
+      if (!currentUser || currentUser.id !== uid) return;
+      if (error) {
+        if (button) button.disabled = false;
+        setStatus("tripDetailStatus", error.message, true);
+        return;
+      }
+      if (String(editingTripEntryId) === String(entry.id)) {
+        resetTripEntryForm(getSelectedTrip());
+        setTripEntryPanelOpen(false);
+      }
+      setStatus("tripDetailStatus", entry.kind === "settlement" ? "Settlement deleted." : "Expense deleted.");
+      await loadTrips();
+    }
+
+    $("tripFormToggle").addEventListener("click", () => {
+      if ($("tripFormPanel").classList.contains("is-open")) {
+        resetNewTripForm();
+        setTripFormOpen(false);
+      } else {
+        resetNewTripForm();
+        setTripFormOpen(true);
+        $("tripName").focus({ preventScroll: true });
+      }
+    });
+
+    $("tripMemberAddBtn").addEventListener("click", () => {
+      addTripMember(tripFormMembers, "tripMemberInput", "tripMemberStatus", "tripMemberChips", new Set());
+    });
+    $("tripMemberInput").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      event.preventDefault();
+      addTripMember(tripFormMembers, "tripMemberInput", "tripMemberStatus", "tripMemberChips", new Set());
+    });
+
+    $("tripForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const user = currentUser;
+      if (!user) return;
+      const name = $("tripName").value.trim();
+      if (!name) return setStatus("tripsStatus", "Enter a trip name.", true);
+      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripsStatus", "Trip names can be at most 60 characters.", true);
+      const members = ["You", ...tripFormMembers.filter((member) => member.toLowerCase() !== "you")];
+      if (members.length < 2) return setStatus("tripsStatus", "Add at least one other member.", true);
+      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripsStatus", "A trip can have at most 20 members.", true);
+      const uid = user.id;
+      $("tripSaveBtn").disabled = true;
+      setStatus("tripsStatus", "Creating trip…");
+      const { error } = await db.from("trips").insert({ user_id: uid, name, members });
+      if (!currentUser || currentUser.id !== uid) return;
+      $("tripSaveBtn").disabled = false;
+      if (error) {
+        setStatus("tripsStatus", error.message, true);
+        return;
+      }
+      resetNewTripForm();
+      setTripFormOpen(false);
+      setStatus("tripsStatus", "Trip created.");
+      await loadTrips();
+    });
+
+    $("tripBackBtn").addEventListener("click", backToTripList);
+
+    $("tripEditToggle").addEventListener("click", () => {
+      if ($("tripEditPanel").classList.contains("is-open")) {
+        resetTripEditForm();
+        setTripEditPanelOpen(false);
+      } else {
+        openTripEditForm();
+      }
+    });
+    $("tripEditCancelBtn").addEventListener("click", () => {
+      resetTripEditForm();
+      setTripEditPanelOpen(false);
+      setStatus("tripDetailStatus", "");
+    });
+    $("tripEditMemberAddBtn").addEventListener("click", () => {
+      addTripMember(tripEditMembers, "tripEditMemberInput", "tripEditMemberStatus", "tripEditMemberChips", tripEditLockedKeys);
+    });
+    $("tripEditMemberInput").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      event.preventDefault();
+      addTripMember(tripEditMembers, "tripEditMemberInput", "tripEditMemberStatus", "tripEditMemberChips", tripEditLockedKeys);
+    });
+    $("tripEditForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip) return;
+      const name = $("tripEditName").value.trim();
+      if (!name) return setStatus("tripDetailStatus", "Enter a trip name.", true);
+      if (name.length > TRIP_NAME_MAX_LENGTH) return setStatus("tripDetailStatus", "Trip names can be at most 60 characters.", true);
+      const members = ["You", ...tripEditMembers.filter((member) => member.toLowerCase() !== "you")];
+      if (members.length < 2) return setStatus("tripDetailStatus", "A trip must have at least 2 members.", true);
+      if (members.length > TRIP_MAX_MEMBERS) return setStatus("tripDetailStatus", "A trip can have at most 20 members.", true);
+      const missingLocked = [...tripEditLockedKeys].some((key) => !members.some((member) => member.toLowerCase() === key));
+      if (missingLocked) return setStatus("tripDetailStatus", "Members with entries cannot be removed.", true);
+      const uid = user.id;
+      $("tripEditSaveBtn").disabled = true;
+      setStatus("tripDetailStatus", "Saving changes…");
+      const { error } = await db.from("trips").update({ name, members }).eq("id", trip.id).eq("user_id", uid);
+      if (!currentUser || currentUser.id !== uid) return;
+      $("tripEditSaveBtn").disabled = false;
+      if (error) {
+        setStatus("tripDetailStatus", error.message, true);
+        return;
+      }
+      resetTripEditForm();
+      setTripEditPanelOpen(false);
+      setStatus("tripDetailStatus", "Trip updated.");
+      await loadTrips();
+      if (!currentUser || currentUser.id !== uid) return;
+      resetTripEntryForm(getSelectedTrip());
+    });
+
+    $("tripDeleteToggle").addEventListener("click", () => {
+      if ($("tripDeletePanel").classList.contains("is-open")) {
+        resetTripDeleteForm();
+        setTripDeletePanelOpen(false);
+      } else {
+        openTripDeleteForm();
+      }
+    });
+    $("tripDeleteCancelBtn").addEventListener("click", () => {
+      resetTripDeleteForm();
+      setTripDeletePanelOpen(false);
+      setStatus("tripDetailStatus", "");
+    });
+    $("tripDeleteName").addEventListener("input", updateTripDeleteButton);
+    $("tripDeleteForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip) return;
+      if ($("tripDeleteName").value.trim() !== trip.name) {
+        setStatus("tripDetailStatus", "Type the trip name exactly to delete it.", true);
+        return;
+      }
+      const uid = user.id;
+      tripDeleteSaving = true;
+      $("tripDeleteConfirmBtn").disabled = true;
+      setStatus("tripDetailStatus", "Deleting trip…");
+      const { error } = await db.from("trips").delete().eq("id", trip.id).eq("user_id", uid);
+      if (!currentUser || currentUser.id !== uid) return;
+      tripDeleteSaving = false;
+      if (error) {
+        $("tripDeleteConfirmBtn").disabled = false;
+        updateTripDeleteButton();
+        setStatus("tripDetailStatus", error.message, true);
+        return;
+      }
+      selectedTripId = null;
+      resetTripDetailState(null);
+      $("tripDetailView").classList.add("hidden");
+      $("tripListView").classList.remove("hidden");
+      setStatus("tripsStatus", "Trip deleted.");
+      await loadTrips();
+    });
+
+    $("tripEntryFormToggle").addEventListener("click", () => {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      if ($("tripEntryFormPanel").classList.contains("is-open")) {
+        resetTripEntryForm(trip);
+        setTripEntryPanelOpen(false);
+      } else {
+        resetTripEntryForm(trip);
+        setTripEntryPanelOpen(true);
+        $("tripEntryTitle").focus({ preventScroll: true });
+      }
+    });
+    $("tripEntryCancelEditBtn").addEventListener("click", () => {
+      resetTripEntryForm(getSelectedTrip());
+      setTripEntryPanelOpen(false);
+    });
+    $("tripEntryForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      if (!user || !trip) return;
+      const title = $("tripEntryTitle").value.trim();
+      const amountNumber = Number($("tripEntryAmount").value);
+      const amountPaise = Math.round(amountNumber * 100);
+      const date = $("tripEntryDate").value;
+      const paidBy = $("tripEntryPaidBy").value;
+      const checked = [...$("tripEntrySplit").querySelectorAll("input[type=\"checkbox\"]:checked")].map((box) => box.value);
+      const members = tripMembers(trip);
+      const splitAmong = members.filter((name) => checked.includes(name));
+      const categoryText = resolveCategory($("tripEntryCategory").value);
+      if (!title || !Number.isFinite(amountNumber) || amountPaise <= 0 || !date) {
+        setStatus("tripEntryStatus", "Enter a title, a positive amount, and a date.", true);
+        return;
+      }
+      if (!members.includes(paidBy)) {
+        setStatus("tripEntryStatus", "Choose who paid.", true);
+        return;
+      }
+      if (!splitAmong.length) {
+        setStatus("tripEntryStatus", "Select at least one member to share with.", true);
+        return;
+      }
+      const uid = user.id;
+      const wasEditing = editingTripEntryId !== null;
+      $("tripEntrySaveBtn").disabled = true;
+      setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : "Adding expense…");
+      const payload = {
+        title,
+        amount: paiseAmount(amountPaise),
+        paid_by: paidBy,
+        split_among: splitAmong,
+        date,
+        category: categoryText || null
+      };
+      let result;
+      if (editingTripEntryId !== null) {
+        result = await db.from("trip_entries").update(payload).eq("id", editingTripEntryId).eq("user_id", uid);
+      } else {
+        result = await db.from("trip_entries").insert({ ...payload, user_id: uid, trip_id: trip.id, kind: "expense" });
+      }
+      if (!currentUser || currentUser.id !== uid) return;
+      $("tripEntrySaveBtn").disabled = false;
+      if (result.error) {
+        setStatus("tripEntryStatus", result.error.message, true);
+        return;
+      }
+      resetTripEntryForm(getSelectedTrip() || trip);
+      setTripEntryPanelOpen(false);
+      setStatus("tripEntryStatus", wasEditing ? "Expense updated." : "Expense added.");
+      await loadTrips();
     });
 
     db.auth.getSession().then(({ data, error }) => {

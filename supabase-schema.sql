@@ -1,5 +1,5 @@
 -- Supabase database schema for the project (PostgreSQL).
--- Reference snapshot of the live schema: public.tasks, public.expenses, public.person_txns.
+-- Reference snapshot of the live schema: public.tasks, public.expenses, public.person_txns, public.trips, public.trip_entries.
 
 CREATE TABLE public.tasks (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
@@ -35,3 +35,38 @@ CREATE TABLE public.person_txns (
   CONSTRAINT person_txns_pkey PRIMARY KEY (id),
   CONSTRAINT person_txns_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id)
 );
+
+CREATE TABLE public.trips (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  name text NOT NULL,
+  members text[] NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.trip_entries (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  trip_id bigint NOT NULL REFERENCES public.trips ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('expense', 'settlement')),
+  title text NOT NULL,
+  amount numeric(12,2) NOT NULL CHECK (amount > 0),
+  paid_by text NOT NULL,
+  split_among text[] NOT NULL CHECK (cardinality(split_among) > 0),
+  date date NOT NULL,
+  category text,
+  created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.trips ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.trip_entries ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "own trips" ON public.trips FOR ALL TO authenticated
+  USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE POLICY "own trip entries" ON public.trip_entries FOR ALL TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id AND EXISTS
+    (SELECT 1 FROM public.trips t WHERE t.id = trip_id AND t.user_id = auth.uid()));
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.trips, public.trip_entries TO authenticated;

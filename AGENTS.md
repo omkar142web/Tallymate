@@ -12,6 +12,8 @@
 ## Database
 - `expenses`: id (uuid), user_id, title, category (nullable), amount, date, created_at
 - `person_txns`: id (bigint), user_id, person, type (lent | borrowed | got_back | paid_back), amount, date, note, category (nullable)
+- `trips`: id (bigint), user_id, name, members (text[]), created_at
+- `trip_entries`: id (bigint), user_id, trip_id, kind (expense | settlement), title, amount, paid_by, split_among (text[]), date, category (nullable), created_at
 - `tasks`: legacy, unused
 
 ## Rules
@@ -29,6 +31,7 @@
 - Auth: log in, sign up, log out, Enter to log in
 - Expenses: add, edit, delete, total, optional category with custom suggestions
 - People: add, edit, delete, notes, balances, history modal, suggestions, to receive/to pay, search/filter, settle up, share reminder, optional category
+- Trips: list/create/edit/delete, members chips, expenses (integer paise split), per-member balances, suggested settlements, history edit/delete
 - Admin: create, list, set password, delete
 - Dark responsive UI, custom scrollbars
 
