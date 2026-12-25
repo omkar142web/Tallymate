@@ -213,6 +213,63 @@
     .bottom-bar button[aria-current="page"] { color: var(--accent); }
     .bottom-bar svg { width: 20px; height: 20px; }
     .logged-out .bottom-bar { display: none; }
+    .amount-field { position: relative; }
+    .amount-field input { padding-right: 46px; }
+    .amount-field input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+    .amount-field input[type="number"]::-webkit-outer-spin-button,
+    .amount-field input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .calc-open {
+      position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+      width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+      background: transparent; border: 0; border-radius: 6px; color: var(--muted);
+    }
+    .calc-open:hover, .calc-open:focus-visible { color: var(--accent); background: var(--panel2); }
+    .calc-open svg { width: 18px; height: 18px; }
+    #calcModal {
+      width: min(340px, calc(100% - 24px)); max-width: 340px;
+      max-height: calc(100vh - 24px); padding: 0; overflow-y: auto; overflow-x: hidden;
+      border-radius: 16px;
+    }
+    #calcModal:focus { outline: none; }
+    .calc-sheet { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+    .calc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .calc-title { margin: 0; font-size: 16px; }
+    .calc-close { padding: 6px 11px; min-height: 32px; font-size: 12px; }
+    .calc-display {
+      background: #0d131b; border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 12px; text-align: right; min-height: 58px;
+      display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    }
+    .calc-expr {
+      font-size: 21px; font-weight: 700; line-height: 1.25; letter-spacing: -.3px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 26px;
+    }
+    .calc-preview { color: var(--accent); font-size: 13px; font-weight: 600; line-height: 1.25; min-height: 16px; }
+    .calc-preview.is-error { color: var(--danger); }
+    .calc-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .calc-key {
+      min-width: 48px; min-height: 48px; padding: 0; border-radius: 10px;
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      font-size: 18px; font-weight: 600; line-height: 1;
+    }
+    .calc-key:hover, .calc-key:focus-visible { border-color: var(--accent); }
+    .calc-key.calc-fn { color: var(--muted); font-size: 15px; }
+    .calc-key.calc-op { color: var(--accent); font-size: 20px; }
+    .calc-use {
+      grid-column: span 2; background: var(--accent); color: #07111f; border-color: var(--accent);
+      font-size: 14px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    @media (max-width: 600px) {
+      #calcModal {
+        position: fixed; inset: auto 0 0 0; margin: 0;
+        width: 100%; max-width: none; max-height: 100dvh;
+        border-radius: 16px 16px 0 0; border-bottom: 0;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      .calc-sheet { gap: 8px; padding: 12px 12px 14px; }
+      .calc-keys { gap: 6px; }
+      .calc-key { min-height: 48px; }
+    }
   </style>
 </head>
 <body class="logged-out">
@@ -289,7 +346,18 @@
                     </div>
                     <div>
                       <label for="amount">Amount (₹)</label>
-                      <input id="amount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                      <div class="amount-field">
+                        <input id="amount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                        <button type="button" class="calc-open" data-calc-field="amount" aria-label="Open amount calculator" aria-haspopup="dialog">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="5" y="3" width="14" height="18" rx="2"></rect>
+                            <path d="M8 7h8"></path>
+                            <path d="M8 11h.01"></path><path d="M12 11h.01"></path><path d="M16 11h.01"></path>
+                            <path d="M8 15h.01"></path><path d="M12 15h.01"></path><path d="M16 15h.01"></path>
+                            <path d="M8 19h.01"></path><path d="M12 19h.01"></path><path d="M16 19h.01"></path>
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label for="expenseDate">Date</label>
@@ -353,7 +421,18 @@
                     </div>
                     <div>
                       <label for="personAmount">Amount (₹)</label>
-                      <input id="personAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                      <div class="amount-field">
+                        <input id="personAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                        <button type="button" class="calc-open" data-calc-field="personAmount" aria-label="Open amount calculator" aria-haspopup="dialog">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="5" y="3" width="14" height="18" rx="2"></rect>
+                            <path d="M8 7h8"></path>
+                            <path d="M8 11h.01"></path><path d="M12 11h.01"></path><path d="M16 11h.01"></path>
+                            <path d="M8 15h.01"></path><path d="M12 15h.01"></path><path d="M16 15h.01"></path>
+                            <path d="M8 19h.01"></path><path d="M12 19h.01"></path><path d="M16 19h.01"></path>
+                          </svg>
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label for="personDate">Date</label>
@@ -505,7 +584,18 @@
                       </div>
                       <div>
                         <label for="tripEntryAmount">Amount (₹)</label>
-                        <input id="tripEntryAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                        <div class="amount-field">
+                          <input id="tripEntryAmount" type="number" min="0.01" step="0.01" placeholder="150.00" required />
+                          <button type="button" class="calc-open" data-calc-field="tripEntryAmount" aria-label="Open amount calculator" aria-haspopup="dialog">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <rect x="5" y="3" width="14" height="18" rx="2"></rect>
+                              <path d="M8 7h8"></path>
+                              <path d="M8 11h.01"></path><path d="M12 11h.01"></path><path d="M16 11h.01"></path>
+                              <path d="M8 15h.01"></path><path d="M12 15h.01"></path><path d="M16 15h.01"></path>
+                              <path d="M8 19h.01"></path><path d="M12 19h.01"></path><path d="M16 19h.01"></path>
+                            </svg>
+                          </button>
+                        </div>
                       </div>
                       <div>
                         <label for="tripEntryDate">Date</label>
@@ -585,6 +675,40 @@
   </nav>
 
   <dialog id="personModal"></dialog>
+
+  <dialog id="calcModal" tabindex="-1" aria-labelledby="calcTitle">
+    <div class="calc-sheet">
+      <div class="calc-head">
+        <h2 id="calcTitle" class="calc-title">Amount</h2>
+        <button type="button" id="calcCloseBtn" class="secondary calc-close">Close</button>
+      </div>
+      <div class="calc-display" aria-live="polite">
+        <div id="calcExpr" class="calc-expr">0</div>
+        <div id="calcPreview" class="calc-preview"></div>
+      </div>
+      <div id="calcKeys" class="calc-keys">
+        <button type="button" class="calc-key calc-fn" data-calc-action="clear" aria-label="Clear">C</button>
+        <button type="button" class="calc-key calc-fn" data-calc-action="backspace" aria-label="Backspace">⌫</button>
+        <button type="button" class="calc-key calc-op" data-calc-op="÷" aria-label="Divide">÷</button>
+        <button type="button" class="calc-key calc-op" data-calc-op="×" aria-label="Multiply">×</button>
+        <button type="button" class="calc-key" data-calc-digit="7">7</button>
+        <button type="button" class="calc-key" data-calc-digit="8">8</button>
+        <button type="button" class="calc-key" data-calc-digit="9">9</button>
+        <button type="button" class="calc-key calc-op" data-calc-op="−" aria-label="Subtract">−</button>
+        <button type="button" class="calc-key" data-calc-digit="4">4</button>
+        <button type="button" class="calc-key" data-calc-digit="5">5</button>
+        <button type="button" class="calc-key" data-calc-digit="6">6</button>
+        <button type="button" class="calc-key calc-op" data-calc-op="+" aria-label="Add">+</button>
+        <button type="button" class="calc-key" data-calc-digit="1">1</button>
+        <button type="button" class="calc-key" data-calc-digit="2">2</button>
+        <button type="button" class="calc-key" data-calc-digit="3">3</button>
+        <button type="button" class="calc-key" data-calc-action="dot" aria-label="Decimal point">.</button>
+        <button type="button" class="calc-key" data-calc-digit="0">0</button>
+        <button type="button" class="calc-key" data-calc-action="double-zero">00</button>
+        <button type="button" class="calc-key calc-use" id="calcUseBtn" disabled>Use</button>
+      </div>
+    </div>
+  </dialog>
 
   <script>
     // Supabase project configuration (publishable/anon key is intended for browser use).
@@ -742,6 +866,7 @@
       $("authPanel").classList.remove("hidden");
       $("appPanel").classList.add("hidden");
       $("logoutBtn").classList.add("hidden");
+      if ($("calcModal").open) $("calcModal").close();
       resetForm();
       setExpensePanelOpen(false);
       clearPeople();
@@ -2550,6 +2675,266 @@
       setStatus("tripEntryStatus", wasEditing ? "Expense updated." : "Expense added.");
       await loadTrips();
     });
+
+    const calcModal = $("calcModal");
+    const calcExprEl = $("calcExpr");
+    const calcPreviewEl = $("calcPreview");
+    const calcUseBtn = $("calcUseBtn");
+    const calcCloseBtn = $("calcCloseBtn");
+    const CALC_MAX_LENGTH = 60;
+    const CALC_MAX_INT_DIGITS = 9;
+    const CALC_MAX_DEC_DIGITS = 2;
+    const CALC_OPS = "+−×÷";
+    let calcTarget = null;
+    let calcExpr = "";
+
+    function calcNumberPart() {
+      const match = calcExpr.match(/[0-9.]*$/);
+      return match ? match[0] : "";
+    }
+
+    function calcCanAppend(length) {
+      return calcExpr.length + length <= CALC_MAX_LENGTH;
+    }
+
+    function calcInputDigits(digits) {
+      const part = calcNumberPart();
+      if (!part) {
+        const text = digits === "00" ? "0" : digits;
+        if (!calcCanAppend(text.length)) return;
+        calcExpr += text;
+      } else if (part === "0") {
+        if (digits === "00" || digits === "0") return;
+        calcExpr = calcExpr.slice(0, -1) + digits;
+      } else if (part.includes(".")) {
+        const decimalPart = part.split(".")[1] || "";
+        const room = Math.min(CALC_MAX_DEC_DIGITS - decimalPart.length, CALC_MAX_LENGTH - calcExpr.length);
+        if (room <= 0) return;
+        calcExpr += digits.slice(0, room);
+      } else {
+        const room = Math.min(CALC_MAX_INT_DIGITS - part.length, CALC_MAX_LENGTH - calcExpr.length);
+        if (room <= 0) return;
+        calcExpr += digits.slice(0, room);
+      }
+      updateCalc();
+    }
+
+    function calcInputDot() {
+      const part = calcNumberPart();
+      if (part.includes(".")) return;
+      if (!part) {
+        if (!calcCanAppend(2)) return;
+        calcExpr += "0.";
+      } else {
+        if (!calcCanAppend(1)) return;
+        calcExpr += ".";
+      }
+      updateCalc();
+    }
+
+    function calcInputOp(op) {
+      if (!calcExpr) return;
+      const last = calcExpr.slice(-1);
+      if (CALC_OPS.includes(last)) {
+        calcExpr = calcExpr.slice(0, -1) + op;
+      } else {
+        if (!calcCanAppend(1)) return;
+        calcExpr += op;
+      }
+      updateCalc();
+    }
+
+    function calcBackspace() {
+      if (!calcExpr) return;
+      calcExpr = calcExpr.slice(0, -1);
+      updateCalc();
+    }
+
+    function calcClear() {
+      calcExpr = "";
+      updateCalc();
+    }
+
+    function evaluateCalcExpression(expr) {
+      const cleaned = expr.replace(/[+−×÷]+$/, "");
+      if (!cleaned) return { ok: false, error: "" };
+      const normalized = cleaned.replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/");
+      const tokens = normalized.match(/\d+(?:\.\d*)?|[+\-*/]/g) || [];
+      if (!tokens.length || tokens.join("") !== normalized || tokens.length % 2 === 0) {
+        return { ok: false, error: "" };
+      }
+      let total = null;
+      let sign = 1;
+      let term = null;
+      let mulOp = null;
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (i % 2 === 0) {
+          const num = Number(token);
+          if (!Number.isFinite(num)) return { ok: false, error: "" };
+          if (term === null) {
+            term = num;
+          } else if (mulOp === "*") {
+            term *= num;
+          } else if (mulOp === "/") {
+            if (num === 0) return { ok: false, error: "Can't divide by 0" };
+            term /= num;
+          }
+        } else if (token === "*" || token === "/") {
+          mulOp = token;
+        } else if (token === "+" || token === "-") {
+          if (term === null) return { ok: false, error: "" };
+          if (total === null) total = sign * term;
+          else total += sign * term;
+          sign = token === "+" ? 1 : -1;
+          term = null;
+          mulOp = null;
+        } else {
+          return { ok: false, error: "" };
+        }
+      }
+      if (term === null) return { ok: false, error: "" };
+      const value = total === null ? sign * term : total + sign * term;
+      if (!Number.isFinite(value)) return { ok: false, error: "" };
+      return { ok: true, value };
+    }
+
+    function updateCalc() {
+      calcExprEl.textContent = calcExpr || "0";
+      const result = evaluateCalcExpression(calcExpr);
+      calcPreviewEl.classList.remove("is-error");
+      if (result.error) {
+        calcPreviewEl.textContent = result.error;
+        calcPreviewEl.classList.add("is-error");
+        calcUseBtn.textContent = "Use";
+        calcUseBtn.disabled = true;
+        return;
+      }
+      if (!result.ok) {
+        calcPreviewEl.textContent = "";
+        calcUseBtn.textContent = "Use";
+        calcUseBtn.disabled = true;
+        return;
+      }
+      const rounded = Math.round(result.value * 100) / 100;
+      const value = Object.is(rounded, -0) ? 0 : rounded;
+      calcPreviewEl.textContent = `= ${formatMoney(value)}`;
+      calcUseBtn.textContent = `Use ${formatMoney(value)}`;
+      calcUseBtn.disabled = !Number.isFinite(value) || value <= 0;
+    }
+
+    function focusAmountWithNoKeyboard(field) {
+      const previous = field.getAttribute("inputmode");
+      field.setAttribute("inputmode", "none");
+      field.focus({ preventScroll: true });
+      field.addEventListener("blur", () => {
+        if (previous === null) field.removeAttribute("inputmode");
+        else field.setAttribute("inputmode", previous);
+      }, { once: true });
+    }
+
+    function applyCalc() {
+      const field = calcTarget;
+      if (!field || calcUseBtn.disabled) return;
+      const result = evaluateCalcExpression(calcExpr);
+      if (!result.ok) return;
+      const rounded = Math.round(result.value * 100) / 100;
+      const value = Object.is(rounded, -0) ? 0 : rounded;
+      if (!Number.isFinite(value) || value <= 0) return;
+      field.value = String(value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      calcModal.close();
+      focusAmountWithNoKeyboard(field);
+    }
+
+    function openCalc(field) {
+      if (!field) return;
+      calcTarget = field;
+      const raw = String(field.value || "").trim();
+      calcExpr = raw && raw.length <= CALC_MAX_LENGTH && /^\d+(?:\.\d+)?$/.test(raw) ? raw : "";
+      updateCalc();
+      calcModal.showModal();
+      calcModal.focus({ preventScroll: true });
+    }
+
+    document.querySelectorAll(".calc-open").forEach((button) => {
+      button.addEventListener("click", () => openCalc($(button.dataset.calcField)));
+    });
+
+    calcCloseBtn.addEventListener("click", () => calcModal.close());
+
+    calcModal.addEventListener("close", () => {
+      calcTarget = null;
+      calcExpr = "";
+      updateCalc();
+    });
+
+    calcModal.addEventListener("click", (event) => {
+      if (event.target === calcModal) calcModal.close();
+    });
+
+    document.querySelectorAll("#calcKeys button").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (button.id === "calcUseBtn") {
+          applyCalc();
+        } else if (button.dataset.calcDigit !== undefined) {
+          calcInputDigits(button.dataset.calcDigit);
+        } else if (button.dataset.calcOp) {
+          calcInputOp(button.dataset.calcOp);
+        } else if (button.dataset.calcAction === "clear") {
+          calcClear();
+        } else if (button.dataset.calcAction === "backspace") {
+          calcBackspace();
+        } else if (button.dataset.calcAction === "dot") {
+          calcInputDot();
+        } else if (button.dataset.calcAction === "double-zero") {
+          calcInputDigits("00");
+        }
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (!calcModal.open) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key;
+      if (key === "Escape" || key === "Tab") return;
+      if (key === "Enter") {
+        if (document.activeElement === calcCloseBtn) return;
+        event.preventDefault();
+        applyCalc();
+        return;
+      }
+      if (key === "Backspace") {
+        event.preventDefault();
+        calcBackspace();
+        return;
+      }
+      if (key === "." || key === ",") {
+        event.preventDefault();
+        calcInputDot();
+        return;
+      }
+      if (key.length === 1 && key >= "0" && key <= "9") {
+        event.preventDefault();
+        calcInputDigits(key);
+        return;
+      }
+      if (key === "+") {
+        event.preventDefault();
+        calcInputOp("+");
+      } else if (key === "-") {
+        event.preventDefault();
+        calcInputOp("−");
+      } else if (key === "*") {
+        event.preventDefault();
+        calcInputOp("×");
+      } else if (key === "/") {
+        event.preventDefault();
+        calcInputOp("÷");
+      }
+    });
+
+    updateCalc();
 
     db.auth.getSession().then(({ data, error }) => {
       if (error) setStatus("authStatus", error.message, true);
