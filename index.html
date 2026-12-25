@@ -597,6 +597,14 @@
                   <form id="tripEntryForm">
                     <div class="form-grid">
                       <div class="full">
+                        <label for="tripEntryType">Type</label>
+                        <select id="tripEntryType">
+                          <option value="expense">Expense</option>
+                          <option value="got_back">Got back</option>
+                          <option value="paid_back">Paid back</option>
+                        </select>
+                      </div>
+                      <div id="tripEntryTitleField" class="full">
                         <label for="tripEntryTitle">Expense title</label>
                         <input id="tripEntryTitle" maxlength="120" placeholder="e.g. Hotel" required />
                       </div>
@@ -620,15 +628,19 @@
                         <input id="tripEntryDate" type="date" required />
                       </div>
                       <div>
-                        <label for="tripEntryPaidBy">Paid by</label>
+                        <label for="tripEntryPaidBy" id="tripEntryPaidByLabel">Paid by</label>
                         <select id="tripEntryPaidBy" required></select>
                       </div>
-                      <div class="full category-suggest-wrap">
+                      <div id="tripEntryPaidToField" class="hidden">
+                        <label for="tripEntryPaidTo" id="tripEntryPaidToLabel">Paid to</label>
+                        <select id="tripEntryPaidTo"></select>
+                      </div>
+                      <div id="tripEntryCategoryField" class="full category-suggest-wrap">
                         <label for="tripEntryCategory">Category (optional)</label>
                         <input id="tripEntryCategory" autocomplete="off" maxlength="30" placeholder="e.g. Food" />
                         <div id="tripEntryCategorySuggest" class="person-suggest category-suggest hidden" role="listbox"></div>
                       </div>
-                      <div class="full">
+                      <div id="tripEntrySplitField" class="full">
                         <label>Shared by</label>
                         <div id="tripEntrySplit" class="checkbox-grid"></div>
                       </div>
@@ -1927,29 +1939,39 @@
       $("tripDeleteConfirmBtn").disabled = true;
     }
 
+    function fillTripEntryMemberSelect(select, members) {
+      select.replaceChildren();
+      members.forEach((name) => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+    }
+
     function populateTripEntryMembers(trip, reset) {
       const members = tripMembers(trip);
       const paidBy = $("tripEntryPaidBy");
+      const paidTo = $("tripEntryPaidTo");
       const split = $("tripEntrySplit");
       let prevPaid = "";
+      let prevPaidTo = "";
       const prevSplit = new Map();
       let hadSplit = false;
       if (!reset) {
         prevPaid = paidBy.value;
+        prevPaidTo = paidTo.value;
         const boxes = [...split.querySelectorAll("input[type=\"checkbox\"]")];
         hadSplit = boxes.length > 0;
         boxes.forEach((box) => prevSplit.set(box.value.toLowerCase(), box.checked));
       }
 
-      paidBy.replaceChildren();
-      members.forEach((name) => {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        paidBy.appendChild(option);
-      });
+      fillTripEntryMemberSelect(paidBy, members);
+      fillTripEntryMemberSelect(paidTo, members);
       const matchedPaid = members.find((name) => name.toLowerCase() === prevPaid.toLowerCase());
       paidBy.value = reset || !matchedPaid ? (members[0] || "") : matchedPaid;
+      const matchedPaidTo = members.find((name) => name.toLowerCase() === prevPaidTo.toLowerCase());
+      paidTo.value = reset || !matchedPaidTo ? (members[0] || "") : matchedPaidTo;
 
       split.replaceChildren();
       members.forEach((name) => {
@@ -1968,21 +1990,83 @@
       $("tripEntryForm").dataset.membersSig = JSON.stringify(members);
     }
 
+    function getTripEntryType() {
+      const value = $("tripEntryType").value;
+      return value === "got_back" || value === "paid_back" ? value : "expense";
+    }
+
+    function applyTripEntryTypeDefaults(type) {
+      const paidBy = $("tripEntryPaidBy");
+      const paidTo = $("tripEntryPaidTo");
+      const memberValues = [...paidBy.options].map((option) => option.value);
+      if (!memberValues.length) return;
+      const pick = (name) => memberValues.find((value) => value.toLowerCase() === name.toLowerCase());
+      if (type === "got_back") {
+        const receiver = pick("You") || memberValues[0];
+        paidTo.value = receiver;
+        const payer = paidBy.value;
+        if (!payer || payer.toLowerCase() === receiver.toLowerCase()) {
+          const fallback = memberValues.find((value) => value.toLowerCase() !== receiver.toLowerCase());
+          paidBy.value = fallback || receiver;
+        }
+      } else if (type === "paid_back") {
+        const payer = pick("You") || memberValues[0];
+        paidBy.value = payer;
+        const receiver = paidTo.value;
+        if (!receiver || receiver.toLowerCase() === payer.toLowerCase()) {
+          const fallback = memberValues.find((value) => value.toLowerCase() !== payer.toLowerCase());
+          paidTo.value = fallback || receiver || payer;
+        }
+      }
+    }
+
+    function applyTripEntryType() {
+      const type = getTripEntryType();
+      const isExpense = type === "expense";
+      $("tripEntryTitleField").classList.toggle("hidden", !isExpense);
+      $("tripEntryCategoryField").classList.toggle("hidden", !isExpense);
+      $("tripEntrySplitField").classList.toggle("hidden", !isExpense);
+      $("tripEntryPaidToField").classList.toggle("hidden", isExpense);
+      if (isExpense) $("tripEntryTitle").setAttribute("required", "");
+      else $("tripEntryTitle").removeAttribute("required");
+      $("tripEntryTitle").required = isExpense;
+      $("tripEntryPaidByLabel").textContent = type === "got_back" ? "From" : "Paid by";
+      $("tripEntryPaidToLabel").textContent = type === "got_back" ? "Received by" : "Paid to";
+      if (!isExpense) {
+        const suggest = $("tripEntryCategorySuggest");
+        if (suggest) suggest.classList.add("hidden");
+      }
+      const editing = editingTripEntryId !== null;
+      $("tripEntryFormHeading").textContent = editing ? "Edit expense" : (isExpense ? "Add expense" : "Add transaction");
+      $("tripEntrySaveBtn").textContent = editing ? "Save changes" : (isExpense ? "Add expense" : "Add transaction");
+      const cancel = $("tripEntryCancelEditBtn");
+      if (editing) {
+        cancel.classList.remove("hidden");
+        cancel.textContent = "Cancel edit";
+      } else if (!isExpense) {
+        cancel.classList.remove("hidden");
+        cancel.textContent = "Cancel";
+      } else {
+        cancel.classList.add("hidden");
+        cancel.textContent = "Cancel edit";
+      }
+    }
+
     function resetTripEntryForm(trip) {
       $("tripEntryForm").reset();
       editingTripEntryId = null;
-      $("tripEntryFormHeading").textContent = "Add expense";
-      $("tripEntrySaveBtn").textContent = "Add expense";
+      $("tripEntryType").value = "expense";
       $("tripEntrySaveBtn").disabled = false;
-      $("tripEntryCancelEditBtn").classList.add("hidden");
       $("tripEntryDate").value = todayString();
       if (trip) {
         populateTripEntryMembers(trip, true);
       } else {
         $("tripEntryPaidBy").replaceChildren();
+        $("tripEntryPaidTo").replaceChildren();
         $("tripEntrySplit").replaceChildren();
         delete $("tripEntryForm").dataset.membersSig;
       }
+      applyTripEntryType();
     }
 
     function syncTripEntryMembers(trip) {
@@ -2311,6 +2395,62 @@
       $("tripEntryTitle").focus({ preventScroll: true });
     }
 
+    function startPlanMemberAddTransaction(name) {
+      const trip = getSelectedTrip();
+      if (!trip) return;
+      const memberName = findPlanMemberName(trip, name);
+      if (!memberName) return;
+      const memberKey = memberName.toLowerCase();
+      const isYou = memberKey === "you";
+      const members = tripMembers(trip);
+      const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
+      const member = balances.find((item) => item.name.toLowerCase() === memberKey);
+      const memberSuggestions = computeSuggestedPayments(balances).filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      const suggestion = memberSuggestions[0] || null;
+      const otherMember = (avoidKey) => members.find((member) => member.toLowerCase() !== avoidKey) || "";
+      const balance = member ? member.balance : 0;
+      let type;
+      let payer;
+      let receiver;
+      if (isYou) {
+        if (balance > 0) {
+          type = "got_back";
+          payer = suggestion ? suggestion.from : otherMember("you");
+          receiver = "You";
+        } else {
+          type = "paid_back";
+          payer = "You";
+          receiver = suggestion ? suggestion.to : otherMember("you");
+        }
+      } else if (balance > 0) {
+        type = "paid_back";
+        payer = suggestion ? suggestion.from : otherMember(memberKey);
+        receiver = memberName;
+      } else {
+        type = "got_back";
+        payer = memberName;
+        receiver = suggestion ? suggestion.to : "You";
+      }
+      planMemberReopenKey = memberKey;
+      $("planMemberModal").close();
+      resetTripEntryForm(trip);
+      $("tripEntryType").value = type;
+      applyTripEntryType();
+      const selectMember = (id, value) => {
+        const select = $(id);
+        const option = [...select.options].find((item) => item.value.toLowerCase() === String(value || "").toLowerCase());
+        if (option) select.value = option.value;
+      };
+      selectMember("tripEntryPaidBy", payer);
+      selectMember("tripEntryPaidTo", receiver);
+      $("tripEntryAmount").value = suggestion ? String(paiseAmount(suggestion.amountPaise)) : "";
+      setStatus("tripEntryStatus", "");
+      setTripEntryPanelOpen(true);
+      scrollToFormPanel("tripEntryFormPanel");
+      $("tripEntryAmount").focus({ preventScroll: true });
+    }
+
     function sharePlanMemberReminder(name) {
       const trip = getSelectedTrip();
       if (!trip) return;
@@ -2419,6 +2559,11 @@
       addExpense.textContent = "+ Add expense";
       addExpense.addEventListener("click", () => startPlanMemberAddExpense(memberName));
       headActions.appendChild(addExpense);
+      const addTransaction = document.createElement("button");
+      addTransaction.type = "button";
+      addTransaction.textContent = "Add transaction";
+      addTransaction.addEventListener("click", () => startPlanMemberAddTransaction(memberName));
+      headActions.appendChild(addTransaction);
       if (memberSuggestions.length) {
         const settle = document.createElement("button");
         settle.type = "button";
@@ -2805,9 +2950,7 @@
         box.checked = splitKeys.has(box.value.toLowerCase());
       });
       $("tripEntryCategory").value = resolveCategory(entry.category);
-      $("tripEntryFormHeading").textContent = "Edit expense";
-      $("tripEntrySaveBtn").textContent = "Save changes";
-      $("tripEntryCancelEditBtn").classList.remove("hidden");
+      applyTripEntryType();
       setStatus("tripEntryStatus", "");
       setTripEntryPanelOpen(true);
       scrollToFormPanel("tripEntryFormPanel");
@@ -3011,6 +3154,15 @@
         $("tripEntryTitle").focus({ preventScroll: true });
       }
     });
+    $("tripEntryType").addEventListener("change", () => {
+      const type = getTripEntryType();
+      if (type !== "expense" && editingTripEntryId !== null) {
+        editingTripEntryId = null;
+        setStatus("tripEntryStatus", "");
+      }
+      applyTripEntryTypeDefaults(type);
+      applyTripEntryType();
+    });
     $("tripEntryCancelEditBtn").addEventListener("click", () => {
       const reopenKey = planMemberReopenKey;
       planMemberReopenKey = null;
@@ -3023,45 +3175,89 @@
       const user = currentUser;
       const trip = getSelectedTrip();
       if (!user || !trip) return;
-      const title = $("tripEntryTitle").value.trim();
+      const type = getTripEntryType();
+      const isExpense = type === "expense";
       const amountNumber = Number($("tripEntryAmount").value);
-      const amountPaise = Math.round(amountNumber * 100);
+      const amountPaise = toPaise(amountNumber);
       const date = $("tripEntryDate").value;
       const paidBy = $("tripEntryPaidBy").value;
-      const checked = [...$("tripEntrySplit").querySelectorAll("input[type=\"checkbox\"]:checked")].map((box) => box.value);
       const members = tripMembers(trip);
-      const splitAmong = members.filter((name) => checked.includes(name));
-      const categoryText = resolveCategory($("tripEntryCategory").value);
-      if (!title || !Number.isFinite(amountNumber) || amountPaise <= 0 || !date) {
-        setStatus("tripEntryStatus", "Enter a title, a positive amount, and a date.", true);
-        return;
-      }
-      if (!members.includes(paidBy)) {
-        setStatus("tripEntryStatus", "Choose who paid.", true);
-        return;
-      }
-      if (!splitAmong.length) {
-        setStatus("tripEntryStatus", "Select at least one member to share with.", true);
-        return;
-      }
       const uid = user.id;
-      const wasEditing = editingTripEntryId !== null;
-      const reopenPlanMember = wasEditing ? planMemberReopenKey : null;
+      let payload;
+      let wasEditing = false;
+      if (!Number.isFinite(amountNumber) || amountPaise <= 0 || !date) {
+        setStatus("tripEntryStatus", isExpense ? "Enter a title, a positive amount, and a date." : "Enter a positive amount and a date.", true);
+        return;
+      }
+      if (isExpense) {
+        const title = $("tripEntryTitle").value.trim();
+        const checked = [...$("tripEntrySplit").querySelectorAll("input[type=\"checkbox\"]:checked")].map((box) => box.value);
+        const splitAmong = members.filter((name) => checked.includes(name));
+        const categoryText = resolveCategory($("tripEntryCategory").value);
+        if (!title) {
+          setStatus("tripEntryStatus", "Enter a title, a positive amount, and a date.", true);
+          return;
+        }
+        if (!members.includes(paidBy)) {
+          setStatus("tripEntryStatus", "Choose who paid.", true);
+          return;
+        }
+        if (!splitAmong.length) {
+          setStatus("tripEntryStatus", "Select at least one member to share with.", true);
+          return;
+        }
+        payload = {
+          title,
+          amount: paiseAmount(amountPaise),
+          paid_by: paidBy,
+          split_among: splitAmong,
+          date,
+          category: categoryText || null
+        };
+        wasEditing = editingTripEntryId !== null;
+      } else {
+        const paidTo = $("tripEntryPaidTo").value;
+        if (!members.includes(paidBy) || !members.includes(paidTo)) {
+          setStatus("tripEntryStatus", "Choose both members.", true);
+          return;
+        }
+        if (paidBy.toLowerCase() === paidTo.toLowerCase()) {
+          setStatus("tripEntryStatus", "Choose two different members.", true);
+          return;
+        }
+        const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
+        const payerBalance = balances.find((item) => item.name.toLowerCase() === paidBy.toLowerCase());
+        const receiverBalance = balances.find((item) => item.name.toLowerCase() === paidTo.toLowerCase());
+        const payerOwes = Math.max(0, -(payerBalance ? payerBalance.balance : 0));
+        const receiverDue = Math.max(0, receiverBalance ? receiverBalance.balance : 0);
+        if (amountPaise > payerOwes || amountPaise > receiverDue) {
+          let warning;
+          if (amountPaise > payerOwes && amountPaise > receiverDue) {
+            warning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}) and more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
+          } else if (amountPaise > payerOwes) {
+            warning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}). Save anyway?`;
+          } else {
+            warning = `Amount is more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
+          }
+          if (!confirm(warning)) return;
+        }
+        payload = {
+          title: type === "got_back" ? "Got back" : "Paid back",
+          amount: paiseAmount(amountPaise),
+          paid_by: paidBy,
+          split_among: [paidTo],
+          date,
+          category: null
+        };
+      }
+      const reopenPlanMember = planMemberReopenKey;
       $("tripEntrySaveBtn").disabled = true;
-      setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : "Adding expense…");
-      const payload = {
-        title,
-        amount: paiseAmount(amountPaise),
-        paid_by: paidBy,
-        split_among: splitAmong,
-        date,
-        category: categoryText || null
-      };
+      setStatus("tripEntryStatus", wasEditing ? "Saving changes…" : (isExpense ? "Adding expense…" : "Adding transaction…"));
       let result;
-      if (editingTripEntryId !== null) {
+      if (wasEditing) {
         result = await db.from("trip_entries").update(payload).eq("id", editingTripEntryId).eq("user_id", uid);
       } else {
-        result = await db.from("trip_entries").insert({ ...payload, user_id: uid, trip_id: trip.id, kind: "expense" });
+        result = await db.from("trip_entries").insert({ ...payload, user_id: uid, trip_id: trip.id, kind: isExpense ? "expense" : "settlement" });
       }
       if (!currentUser || currentUser.id !== uid) return;
       $("tripEntrySaveBtn").disabled = false;
@@ -3072,7 +3268,7 @@
       resetTripEntryForm(getSelectedTrip() || trip);
       planMemberReopenKey = null;
       setTripEntryPanelOpen(false);
-      setStatus("tripEntryStatus", wasEditing ? "Expense updated." : "Expense added.");
+      setStatus("tripEntryStatus", wasEditing ? "Expense updated." : (isExpense ? "Expense added." : "Transaction added."));
       await loadTrips();
       if (!currentUser || currentUser.id !== uid) return;
       if (reopenPlanMember) reopenPlanMemberModal(reopenPlanMember);
