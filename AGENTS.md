@@ -5,7 +5,7 @@
 - Supabase JS v2 (CDN): Auth, Postgres, RLS
 
 ## Files
-- `my-expenses.html`: main app
+- `index.html`: main app
 - `admin.html`: admin panel, uses the `public.admin` SQL function
 - `supabase-schema.sql`: reference copy of the DB schema
 
