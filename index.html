@@ -60,7 +60,7 @@
     }
     .trip-header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
     .trip-detail-name { margin: 0; overflow-wrap: anywhere; }
-    .trip-detail-actions { margin-top: 0; margin-bottom: 14px; }
+    .trip-detail-actions { margin-top: 0; margin-bottom: 14px; flex-wrap: wrap; }
     .trip-hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .form-grid .full { grid-column: 1 / -1; }
@@ -442,8 +442,9 @@
               <h2 id="tripDetailName" class="trip-detail-name"></h2>
             </div>
             <div class="actions trip-detail-actions">
+              <button id="tripSettleAllBtn" type="button" class="hidden">Settle up</button>
               <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripEditPanel">Edit trip</button>
-              <button id="tripDeleteToggle" type="button" class="danger" aria-expanded="false" aria-controls="tripDeletePanel">Delete trip</button>
+              <button id="tripDeleteToggle" type="button" class="secondary" aria-expanded="false" aria-controls="tripDeletePanel">Delete trip</button>
             </div>
             <div id="tripEditPanel" class="collapsible" inert>
               <div class="collapsible-inner">
@@ -1952,6 +1953,8 @@
       $("tripBalances").replaceChildren(balanceFragment);
 
       const suggestions = computeSuggestedPayments(balances);
+      $("tripSettleAllBtn").classList.toggle("hidden", !suggestions.length);
+      $("tripSettleAllBtn").disabled = false;
       if (!suggestions.length) {
         renderTripMessage("tripSuggestions", "No payments needed.");
       } else {
@@ -2059,6 +2062,8 @@
       setTripEditPanelOpen(false);
       resetTripDeleteForm();
       setTripDeletePanelOpen(false);
+      $("tripSettleAllBtn").classList.add("hidden");
+      $("tripSettleAllBtn").disabled = false;
       setStatus("tripDetailStatus", "");
       setStatus("tripEntryStatus", "");
       setStatus("tripSettleStatus", "");
@@ -2162,6 +2167,8 @@
       $("tripSuggestions").replaceChildren();
       $("tripHistory").replaceChildren();
       $("tripDetailName").textContent = "";
+      $("tripSettleAllBtn").classList.add("hidden");
+      $("tripSettleAllBtn").disabled = false;
       $("tripListView").classList.remove("hidden");
       $("tripDetailView").classList.add("hidden");
       ["tripsStatus", "tripDetailStatus", "tripEntryStatus", "tripSettleStatus", "tripMemberStatus", "tripEditMemberStatus"].forEach((id) => setStatus(id, ""));
@@ -2195,6 +2202,46 @@
       setStatus("tripSettleStatus", "Settlement recorded.");
       await loadTrips();
     }
+
+    async function settleAllTripSuggestions() {
+      const user = currentUser;
+      const trip = getSelectedTrip();
+      const button = $("tripSettleAllBtn");
+      if (!user || !trip || !button) return;
+      const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
+      const suggestions = computeSuggestedPayments(balances);
+      if (!suggestions.length) return;
+      const message = suggestions
+        .map((suggestion) => `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)
+        .join("\n");
+      if (!confirm(message)) return;
+      const uid = user.id;
+      button.disabled = true;
+      setStatus("tripDetailStatus", "Saving settlements…");
+      const date = todayString();
+      const rows = suggestions.map((suggestion) => ({
+        user_id: uid,
+        trip_id: trip.id,
+        kind: "settlement",
+        title: "Settlement",
+        amount: paiseAmount(suggestion.amountPaise),
+        paid_by: suggestion.from,
+        split_among: [suggestion.to],
+        date,
+        category: null
+      }));
+      const { error } = await db.from("trip_entries").insert(rows);
+      if (!currentUser || currentUser.id !== uid) return;
+      if (error) {
+        button.disabled = false;
+        setStatus("tripDetailStatus", error.message, true);
+        return;
+      }
+      setStatus("tripSettleStatus", "Settlements recorded.");
+      await loadTrips();
+    }
+
+    $("tripSettleAllBtn").addEventListener("click", settleAllTripSuggestions);
 
     function openTripEditForm() {
       const trip = getSelectedTrip();
