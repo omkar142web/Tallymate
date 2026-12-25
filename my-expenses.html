@@ -718,6 +718,7 @@
       editingPersonId = null;
       editingPersonKey = null;
       $("personSaveBtn").textContent = "Add transaction";
+      $("personCancelEditBtn").textContent = "Cancel edit";
       $("personCancelEditBtn").classList.add("hidden");
     }
 
@@ -964,10 +965,17 @@
       const headActions = document.createElement("div");
       headActions.className = "modal-actions";
       if (group) {
+        const addEntry = document.createElement("button");
+        addEntry.type = "button";
+        addEntry.textContent = "+ Add entry";
+        addEntry.addEventListener("click", () => startPersonAddEntry(key, group.name));
+        headActions.appendChild(addEntry);
+
         const rounded = Math.round(group.balance * 100) / 100;
         if (rounded !== 0) {
           const settle = document.createElement("button");
           settle.type = "button";
+          settle.className = "secondary";
           settle.textContent = "Settle up";
           settle.addEventListener("click", () => settleUpPerson(key, settle));
           headActions.appendChild(settle);
@@ -1131,6 +1139,19 @@
       updatePeopleSummary();
     }
 
+    function startPersonAddEntry(key, name) {
+      resetPersonForm();
+      $("personName").value = name;
+      editingPersonKey = key;
+      $("personSaveBtn").textContent = `Add for ${name}`;
+      $("personCancelEditBtn").textContent = "Cancel";
+      $("personCancelEditBtn").classList.remove("hidden");
+      $("personModal").close();
+      setStatus("peopleStatus", "");
+      $("personForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("personType").focus();
+    }
+
     function startPersonEdit(txn) {
       editingPersonId = txn.id;
       editingPersonKey = personKey(txn.person);
@@ -1197,6 +1218,7 @@
         return setStatus("peopleStatus", "Enter a person, a type, a positive amount, and a date.", true);
       }
       const wasEditing = Boolean(editingPersonId);
+      const reopenPerson = Boolean(editingPersonId || editingPersonKey);
       const savedKey = personKey(person);
       $("personSaveBtn").disabled = true;
       setStatus("peopleStatus", wasEditing ? "Saving changes…" : "Adding transaction…");
@@ -1214,7 +1236,7 @@
       }
       resetPersonForm();
       setStatus("peopleStatus", wasEditing ? "Transaction updated." : "Transaction added.");
-      selectedPersonKey = wasEditing ? savedKey : null;
+      selectedPersonKey = reopenPerson ? savedKey : null;
       await loadPeople();
     });
 
