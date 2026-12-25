@@ -288,6 +288,45 @@
       .calc-keys { gap: 6px; }
       .calc-key { min-height: 48px; }
     }
+    #personModal .summary,
+    #planMemberModal .summary {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    #personModal .summary > div:first-child,
+    #planMemberModal .summary > div:first-child {
+      min-width: 0;
+      padding-right: 76px;
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+    #personModal .summary .expense-title,
+    #planMemberModal .summary .expense-title {
+      overflow-wrap: break-word;
+      word-break: normal;
+    }
+    #personModal .modal-actions,
+    #planMemberModal .modal-actions {
+      width: 100%;
+      max-width: 100%;
+      flex-shrink: 1;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+    }
+    #personModal .modal-actions > button:last-child,
+    #planMemberModal .modal-actions > button:last-child {
+      position: absolute;
+      top: 0;
+      right: 0;
+    }
+    #planMemberModal .modal-actions > button:not(.secondary):not(:first-child) {
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body class="logged-out">
