@@ -459,14 +459,16 @@
       border-width: 1px;
     }
 
+    .btn-icon { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor;
+      stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn-icon.icon-close { display: none; }
+    button[aria-expanded="true"] .icon-open { display: none; }
+    button[aria-expanded="true"] .icon-close { display: block; }
+    .form-toggle, .trip-detail-actions button, #logoutBtn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
     #tripSettleAllBtn {
       margin-left: auto;
-    }
-
-    @media (max-width: 400px) {
-      .trip-detail-actions {
-        flex-wrap: wrap;
-      }
     }
 
     .trip-hint {
@@ -1306,6 +1308,13 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
   .loader svg { animation-duration: 2s; }
   button.is-loading::after { animation-duration: .8s; }
 }
+
+button[aria-expanded="true"] .plan-word { display: none; }
+@media (max-width: 600px) {
+  .plan-word { display: none; }
+  .trip-detail-actions button, #logoutBtn { min-height: 34px; padding: 4px 9px; gap: 5px; font-size: 13px; }
+  .btn-icon:is(.trip-detail-actions *, #logoutBtn *) { width: 15px; height: 15px; }
+}
   </style>
 </head>
 
@@ -1316,7 +1325,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         <h1>My Expenses</h1>
         <div class="sub">Track spending, lending and shared plans.</div>
       </div>
-      <button id="logoutBtn" class="secondary hidden">Log out</button>
+      <button id="logoutBtn" class="secondary hidden"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="btn-label">Log out</span></button>
     </header>
 
     <section id="authPanel" class="panel">
@@ -1375,7 +1384,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
 
         <section class="panel form-panel">
           <button id="expenseFormToggle" class="form-toggle" type="button" aria-expanded="false"
-            aria-controls="expenseFormPanel">Add expense</button>
+            aria-controls="expenseFormPanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="btn-label">Add expense</span></button>
           <div id="expenseFormPanel" class="collapsible" inert>
             <div class="collapsible-inner">
               <div class="collapsible-content">
@@ -1470,7 +1479,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
 
         <section class="panel form-panel">
           <button id="personFormToggle" class="form-toggle" type="button" aria-expanded="false"
-            aria-controls="personFormPanel">Add transaction</button>
+            aria-controls="personFormPanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="btn-label">Add transaction</span></button>
           <div id="personFormPanel" class="collapsible" inert>
             <div class="collapsible-inner">
               <div class="collapsible-content">
@@ -1577,7 +1586,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         <section id="tripListView">
           <section class="panel form-panel">
             <button id="tripFormToggle" class="form-toggle" type="button" aria-expanded="false"
-              aria-controls="tripFormPanel">New plan</button>
+              aria-controls="tripFormPanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="btn-label">New plan</span></button>
             <div id="tripFormPanel" class="collapsible" inert>
               <div class="collapsible-inner">
                 <div class="collapsible-content">
@@ -1634,10 +1643,10 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
             </div>
             <div class="actions trip-detail-actions">
               <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false"
-                aria-controls="tripEditPanel">Edit plan</button>
+                aria-controls="tripEditPanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span><span class="btn-label">Edit</span><span class="plan-word"> plan</span></span></button>
               <button id="tripDeleteToggle" type="button" class="danger" aria-expanded="false"
-                aria-controls="tripDeletePanel">Delete plan</button>
-              <button id="tripSettleAllBtn" type="button" class="hidden">Settle up</button>
+                aria-controls="tripDeletePanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span><span class="btn-label">Delete</span><span class="plan-word"> plan</span></span></button>
+              <button id="tripSettleAllBtn" type="button" class="hidden"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="btn-label">Settle up</span></button>
             </div>
             <div id="tripEditPanel" class="collapsible" inert>
               <div class="collapsible-inner">
@@ -1687,7 +1696,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
 
           <section class="panel form-panel">
             <button id="tripEntryFormToggle" class="form-toggle" type="button" aria-expanded="false"
-              aria-controls="tripEntryFormPanel">Add expense</button>
+              aria-controls="tripEntryFormPanel"><svg class="btn-icon icon-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="btn-icon icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span class="btn-label">Add expense</span></button>
             <div id="tripEntryFormPanel" class="collapsible" inert>
               <div class="collapsible-inner">
                 <div class="collapsible-content">
@@ -2047,7 +2056,8 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         panel.removeAttribute("inert");
         panel.classList.add("is-open");
         toggle.setAttribute("aria-expanded", "true");
-        toggle.textContent = "Close";
+        const label = toggle.querySelector(".btn-label") || toggle;
+        label.textContent = "Close";
         if (prefersReducedMotion()) {
           panel.classList.add("is-overflow-visible");
         } else {
@@ -2059,7 +2069,8 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         panel.classList.remove("is-open", "is-overflow-visible");
         panel.setAttribute("inert", "");
         toggle.setAttribute("aria-expanded", "false");
-        toggle.textContent = closedLabel;
+        const label = toggle.querySelector(".btn-label") || toggle;
+        label.textContent = closedLabel;
       }
     }
 
@@ -3287,11 +3298,11 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
     }
 
     function setTripEditPanelOpen(open) {
-      setPanelOpen("tripEditPanel", "tripEditToggle", "Edit plan", open);
+      setPanelOpen("tripEditPanel", "tripEditToggle", "Edit", open);
     }
 
     function setTripDeletePanelOpen(open) {
-      setPanelOpen("tripDeletePanel", "tripDeleteToggle", "Delete plan", open);
+      setPanelOpen("tripDeletePanel", "tripDeleteToggle", "Delete", open);
     }
 
     function renderTripMessage(containerId, message) {
