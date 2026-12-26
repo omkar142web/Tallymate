@@ -335,6 +335,10 @@
       overflow-wrap: anywhere;
     }
 
+    .chip:has(.chip-remove) {
+      padding: 4px 5px 4px 10px;
+    }
+
     .chip.is-locked {
       color: var(--muted);
       border-style: dashed;
@@ -348,8 +352,10 @@
       place-items: center;
       border: 0;
       background: transparent;
-      color: var(--ink);
+      color: var(--muted);
       line-height: 1;
+      position: relative;
+      top: 1px;
     }
 
     .member-add-row {
@@ -1371,6 +1377,11 @@ body.booting .wrap { visibility: hidden; }
 @keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) {
   .boot-card, .boot-bar::after { animation: none; }
+}
+
+.chip-remove:hover { background: transparent; color: var(--muted); }
+@media (hover: hover) {
+  .chip-remove:hover { color: var(--danger); }
 }
   </style>
 </head>
@@ -3334,7 +3345,7 @@ body.booting .wrap { visibility: hidden; }
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "chip-remove";
-          remove.textContent = "×";
+          remove.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
           remove.setAttribute("aria-label", `Remove ${member}`);
           remove.addEventListener("click", () => {
             const index = members.findIndex((name) => name.toLowerCase() === key);
