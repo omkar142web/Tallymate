@@ -70,3 +70,17 @@ CREATE POLICY "own trip entries" ON public.trip_entries FOR ALL TO authenticated
     (SELECT 1 FROM public.trips t WHERE t.id = trip_id AND t.user_id = auth.uid()));
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.trips, public.trip_entries TO authenticated;
+
+-- Username accounts map to <username>@users.yourdomain.com (USERNAME_DOMAIN in index.html).
+-- Migrating an existing email account to a username requires updating both auth.users
+-- and auth.identities so GoTrue keeps the email identity in sync.
+BEGIN;
+UPDATE auth.users
+SET email = 'admin@users.yourdomain.com'
+WHERE email = 'admin@gmail.com';
+
+UPDATE auth.identities
+SET identity_data = jsonb_set(identity_data, '{email}', '"admin@users.yourdomain.com"')
+WHERE provider = 'email'
+  AND user_id = (SELECT id FROM auth.users WHERE email = 'admin@users.yourdomain.com');
+COMMIT;

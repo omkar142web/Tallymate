@@ -1376,14 +1376,15 @@ button[aria-expanded="true"] .plan-word { display: none; }
       </div>
       <div class="auth-grid">
         <div>
-          <label for="email">Email</label>
+          <label for="email">Username</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-              <path d="m3 7 9 6 9-6"></path>
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M4 21v-1a8 8 0 0 1 16 0v1"></path>
             </svg>
-            <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+            <input id="email" type="text" placeholder="Username" autocomplete="username"
+              autocapitalize="none" spellcheck="false" />
           </div>
         </div>
         <div>
@@ -2206,9 +2207,14 @@ button[aria-expanded="true"] .plan-word { display: none; }
     }
 
     async function authAction(action) {
-      const email = $("email").value.trim();
+      const USERNAME_DOMAIN = "users.yourdomain.com";
+      const input = $("email").value.trim().toLowerCase();
+      const email = input.includes("@") ? input : `${input}@${USERNAME_DOMAIN}`;
       const password = $("password").value;
-      if (!email || !password) return setStatus("authStatus", "Enter your email and password.", true);
+      if (!input || !password) return setStatus("authStatus", "Enter your username and password.", true);
+      if (action === "signup" && !/^[a-z0-9_]{3,30}$/.test(input)) {
+        return setStatus("authStatus", "Use 3–30 letters, numbers or _.", true);
+      }
       const button = action === "signup" ? $("signupBtn") : $("loginBtn");
       setStatus("authStatus", "Please wait…");
       setBusy(button, true);
@@ -2217,7 +2223,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
         if (action === "signup") {
           result = await db.auth.signUp({ email, password });
           if (!result.error && !result.data.session) {
-            setStatus("authStatus", "Account created. Check your email to confirm, then log in.");
+            setStatus("authStatus", "Couldn't finish signup.", true);
             return;
           }
         } else {
@@ -2227,7 +2233,16 @@ button[aria-expanded="true"] .plan-word { display: none; }
         if (result.data.user) showLoggedIn(result.data.user);
         setStatus("authStatus", action === "signup" ? "Account created." : "Logged in.");
       } catch (error) {
-        setStatus("authStatus", error.message || "Authentication failed.", true);
+        const code = error && error.code;
+        const message = String((error && error.message) || "");
+        let status = message || "Authentication failed.";
+        if (action === "login" && (code === "invalid_credentials" || /invalid login credentials/i.test(message))) {
+          status = "Wrong username or password.";
+        } else if (action === "signup") {
+          status = (code === "user_already_exists" || /already registered/i.test(message))
+            ? "That username is taken." : "Couldn't create the account.";
+        }
+        setStatus("authStatus", status, true);
       } finally {
         setBusy(button, false);
       }
