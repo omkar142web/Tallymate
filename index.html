@@ -3758,9 +3758,14 @@ body.booting .wrap { visibility: hidden; }
           const splitNames = Array.isArray(entry.split_among) ? entry.split_among.map((name) => String(name)) : [];
           const note = document.createElement("div");
           note.className = "expense-note";
-          note.textContent = entry.kind === "settlement"
-            ? `${entry.paid_by} paid ${splitNames.join(", ")}`
-            : `Paid by ${entry.paid_by} · Shared by ${splitNames.join(", ")}`;
+          const payer = document.createElement("span");
+          payer.style.color = "var(--accent-ink)";
+          payer.textContent = entry.paid_by || "";
+          if (entry.kind === "settlement") {
+            note.append(payer, ` paid ${splitNames.join(", ")}`);
+          } else {
+            note.append("Paid by ", payer, ` · Shared by ${splitNames.join(", ")}`);
+          }
           left.appendChild(note);
           const date = document.createElement("div");
           date.className = "expense-date";
