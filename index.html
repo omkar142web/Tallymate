@@ -459,7 +459,7 @@
       border-width: 1px;
     }
 
-    #tripEditToggle {
+    #tripSettleAllBtn {
       margin-left: auto;
     }
 
@@ -620,6 +620,43 @@
       letter-spacing: -2px;
       overflow-wrap: anywhere;
     }
+
+    .history-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .history-heading h2 { margin: 0; }
+    .sort-control { position: relative; flex-shrink: 0; }
+    .sort-trigger {
+      width: 48px; height: 42px; padding: 0;
+      display: grid; place-items: center;
+      border: 1px solid var(--rule); border-radius: 14px;
+      background: color-mix(in srgb, var(--accent) 8%, var(--sheet));
+      color: var(--accent-ink);
+    }
+    .sort-trigger svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    .sort-menu {
+      position: absolute; z-index: 30; top: calc(100% + 12px); right: 0;
+      width: min(300px, calc(100vw - 48px)); padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      background: var(--paper); border: 1px solid var(--rule); border-radius: 18px;
+      box-shadow: 0 16px 40px #0008;
+    }
+    .sort-option {
+      width: 100%; min-height: 64px; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      border: 0; border-radius: 12px; background: transparent; color: var(--muted);
+      text-align: left; font: 600 14px/1.35 system-ui, sans-serif;
+    }
+    .sort-option.selected { background: color-mix(in srgb, var(--accent) 13%, var(--sheet)); color: var(--ink); }
+    .sort-option:hover { background: var(--accent); color: var(--ink); }
+    .sort-option.selected:hover { background: var(--accent); color: var(--ink); }
+    .sort-check { width: 23px; height: 23px; flex-shrink: 0; fill: none; stroke: var(--accent-ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+    .sort-option.selected .sort-check { visibility: visible; }
 
     /* Ledger rows */
     .expense,
@@ -945,7 +982,7 @@
 
     .bottom-bar button {
       flex: 1;
-      min-height: 52px;
+      min-height: 44px;
       padding: 4px;
       border: 0;
       display: flex;
@@ -1383,7 +1420,20 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         </section>
 
         <section class="panel">
-          <h2>Expense history</h2>
+          <div class="history-heading">
+            <h2>Expense history</h2>
+            <div class="sort-control">
+              <button id="expenseSortToggle" class="sort-trigger" type="button" aria-label="Sort expenses" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M1.5 7.5 5 4l3.5 3.5M19 20V4m-3.5 12.5L19 20l3.5-3.5"/></svg>
+              </button>
+              <div id="expenseSortMenu" class="sort-menu hidden" role="menu">
+                <button type="button" class="sort-option selected" data-sort="newest" role="menuitemradio" aria-checked="true"><span>Date added (newest)</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button type="button" class="sort-option" data-sort="oldest" role="menuitemradio" aria-checked="false"><span>Date added (oldest)</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button type="button" class="sort-option" data-sort="amount-high" role="menuitemradio" aria-checked="false"><span>Amount (high to low)</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+                <button type="button" class="sort-option" data-sort="amount-low" role="menuitemradio" aria-checked="false"><span>Amount (low to high)</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button>
+              </div>
+            </div>
+          </div>
           <div id="expenseList">
             <div class="loader" role="status" aria-label="Loading">
               <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -1561,11 +1611,11 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
               <h2 id="tripDetailName" class="trip-detail-name"></h2>
             </div>
             <div class="actions trip-detail-actions">
-              <button id="tripSettleAllBtn" type="button" class="hidden">Settle up</button>
               <button id="tripEditToggle" type="button" class="secondary" aria-expanded="false"
                 aria-controls="tripEditPanel">Edit plan</button>
-              <button id="tripDeleteToggle" type="button" class="secondary" aria-expanded="false"
+              <button id="tripDeleteToggle" type="button" class="danger" aria-expanded="false"
                 aria-controls="tripDeletePanel">Delete plan</button>
+              <button id="tripSettleAllBtn" type="button" class="hidden">Settle up</button>
             </div>
             <div id="tripEditPanel" class="collapsible" inert>
               <div class="collapsible-inner">
@@ -2133,6 +2183,34 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
       else showLoggedOut();
     });
 
+    let expenseSortMode = "newest";
+    const expenseSortToggle = $("expenseSortToggle");
+    const expenseSortMenu = $("expenseSortMenu");
+    expenseSortToggle.addEventListener("click", () => {
+      const opening = expenseSortMenu.classList.contains("hidden");
+      expenseSortMenu.classList.toggle("hidden", !opening);
+      expenseSortToggle.setAttribute("aria-expanded", String(opening));
+    });
+    expenseSortMenu.querySelectorAll("[data-sort]").forEach((option) => {
+      option.addEventListener("click", () => {
+        expenseSortMode = option.dataset.sort;
+        expenseSortMenu.querySelectorAll("[data-sort]").forEach((item) => {
+          const selected = item === option;
+          item.classList.toggle("selected", selected);
+          item.setAttribute("aria-checked", String(selected));
+        });
+        expenseSortMenu.classList.add("hidden");
+        expenseSortToggle.setAttribute("aria-expanded", "false");
+        loadExpenses();
+      });
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".sort-control")) {
+        expenseSortMenu.classList.add("hidden");
+        expenseSortToggle.setAttribute("aria-expanded", "false");
+      }
+    });
+
     async function loadExpenses() {
       if (!currentUser) return;
       expenseCategories = [];
@@ -2148,6 +2226,9 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
         return;
       }
       const expenses = data || [];
+      if (expenseSortMode === "oldest") expenses.reverse();
+      if (expenseSortMode === "amount-high") expenses.sort((a, b) => Number(b.amount) - Number(a.amount));
+      if (expenseSortMode === "amount-low") expenses.sort((a, b) => Number(a.amount) - Number(b.amount));
       expenseCategories = collectCategories(expenses);
       const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
       $("total").textContent = formatMoney(total);
@@ -3851,10 +3932,10 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
 
           const right = document.createElement("div");
           right.className = "expense-right plan-member-entry-right";
-          if (effect.isPayer) {
+          {
             const paid = document.createElement("div");
             paid.className = "plan-member-line";
-            paid.textContent = `Paid ${formatPaise(effect.paidPaise)}`;
+            paid.textContent = `Paid ${formatPaise(toPaise(entry.amount))}`;
             right.appendChild(paid);
           }
           if (effect.inSplit) {
