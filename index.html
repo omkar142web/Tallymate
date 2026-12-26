@@ -4119,6 +4119,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
       renderTripDetail();
       window.scrollTo(0, 0);
       saveViewState();
+      if (!history.state?.trip) history.pushState({ trip: true }, "");
     }
 
     function backToTripList() {
@@ -4458,7 +4459,19 @@ button[aria-expanded="true"] .plan-word { display: none; }
       await loadTrips();
     });
 
-    $("tripBackBtn").addEventListener("click", backToTripList);
+    $("tripBackBtn").addEventListener("click", () => history.state?.trip ? history.back() : backToTripList());
+
+    window.addEventListener("popstate", () => {
+      if (selectedTripId === null) return;
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        if (!(dialog.id === "confirmModal" && confirmBusy)) dialog.close();
+        history.pushState({ trip: true }, "");
+        return;
+      }
+      if (activeView !== "trips") return history.back();
+      backToTripList();
+    });
 
     $("tripEditToggle").addEventListener("click", () => {
       if ($("tripEditPanel").classList.contains("is-open")) {
@@ -4551,6 +4564,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
         return;
       }
       selectedTripId = null;
+      if (history.state?.trip) history.back();
       resetTripDetailState(null);
       $("tripDetailView").classList.add("hidden");
       $("tripListView").classList.remove("hidden");
