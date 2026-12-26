@@ -3310,15 +3310,8 @@ body.booting .wrap { visibility: hidden; }
     }
 
     function planEntryDisplayTitle(entry) {
-      if (!entry || entry.kind !== "settlement") return entry ? entry.title : "";
-      const stored = String(entry.title || "").trim();
-      if (stored && stored.toLowerCase() !== "settlement") return stored;
-      const from = String(entry.paid_by || "").trim().toLowerCase();
-      const split = Array.isArray(entry.split_among) ? entry.split_among : [];
-      const to = String(split[0] || "").trim().toLowerCase();
-      if (from === "you") return "Paid back";
-      if (to === "you") return "Got back";
-      return "Payment";
+      if (!entry) return "";
+      return entry.kind === "settlement" ? "Payment" : entry.title;
     }
 
     function renderMemberChips(containerId, members, lockedKeys) {
@@ -4125,7 +4118,7 @@ body.booting .wrap { visibility: hidden; }
 
           const right = document.createElement("div");
           right.className = "expense-right plan-member-entry-right";
-          {
+          if (entry.kind !== "settlement") {
             const paid = document.createElement("div");
             paid.className = "plan-member-line";
             paid.textContent = `Bill ${formatPaise(toPaise(entry.amount))}`;
