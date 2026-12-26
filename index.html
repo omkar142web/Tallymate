@@ -1334,6 +1334,28 @@ button[aria-expanded="true"] .plan-word { display: none; }
   select option::checkmark { order: 1; width: 14px; height: 14px; flex-shrink: 0;
     content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='%23ff8a55' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
 }
+
+.pay-card { margin: 0 5px 16px 0; background: var(--sheet); border: 1px solid var(--rule); } .pay-card:first-child { margin-top: 15px; }
+.pay-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+  gap: 4px 12px; padding: 14px 16px; border-bottom: 1px dashed var(--rule); }
+.pay-who { font: 700 22px var(--serif); min-width: 0; overflow-wrap: anywhere; }
+.pay-verb { color: var(--muted); font: italic 14px var(--serif); }
+.pay-total { font: 700 clamp(20px, 1.14rem + 0.48vw, 24px) var(--mono); color: var(--danger); }
+.pay-list { padding: 4px 16px; }
+.pay-row { position: relative; display: flex; align-items: center; gap: 12px;
+  min-height: 48px; padding-left: 26px; }
+.pay-row::before { content: ""; position: absolute; left: 3px; top: -4px; bottom: 0;
+  border-left: 1px solid var(--success); }
+.pay-row:last-child::before { bottom: 50%; }
+.pay-row::after { content: ""; position: absolute; left: 3px; top: 50%; width: 14px;
+  border-top: 1px solid var(--success); }
+.pay-to { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pay-amount { font: 700 15px var(--mono); }
+.pay-card .pay-settle { flex-shrink: 0; padding: 5px 14px; border: 1px solid var(--ink);
+  background: transparent; color: var(--ink); font-size: 12px; }
+@media (hover: hover) {
+  .pay-card .pay-settle:hover { border-color: var(--accent); background: var(--accent); color: #141414; }
+}
   </style>
 </head>
 
@@ -3515,27 +3537,30 @@ button[aria-expanded="true"] .plan-word { display: none; }
       return members.map((name) => ({ name, balance: balances.get(name) || 0 }));
     }
 
-    function computeSuggestedPayments(balances) {
-      const working = balances.map((item, index) => ({ name: item.name, balance: item.balance, index }));
-      const suggestions = [];
-      while (true) {
-        let debtor = null;
-        let creditor = null;
-        working.forEach((item) => {
-          if (item.balance < 0 && (!debtor || item.balance < debtor.balance || (item.balance === debtor.balance && item.index < debtor.index))) {
-            debtor = item;
-          }
-          if (item.balance > 0 && (!creditor || item.balance > creditor.balance || (item.balance === creditor.balance && item.index < creditor.index))) {
-            creditor = item;
-          }
+    function computeSuggestedPayments(trip, entries) {
+      const members = tripMembers(trip);
+      const index = new Map(members.map((name, i) => [name.toLowerCase(), i]));
+      const find = (name) => index.get(String(name || "").trim().toLowerCase());
+      const net = new Map(); // key "a-b" (a < b); positive means a pays b
+      entries.forEach((entry) => {
+        const payer = find(entry.paid_by);
+        const split = Array.isArray(entry.split_among) ? entry.split_among : [];
+        if (payer === undefined || !split.length) return;
+        const amount = toPaise(entry.amount);
+        const base = Math.floor(amount / split.length);
+        const remainder = amount - base * split.length;
+        split.forEach((raw, i) => {
+          const debtor = find(raw);
+          if (debtor === undefined || debtor === payer) return;
+          const share = base + (i < remainder ? 1 : 0);
+          const key = `${Math.min(debtor, payer)}-${Math.max(debtor, payer)}`;
+          net.set(key, (net.get(key) || 0) + (debtor < payer ? share : -share));
         });
-        if (!debtor || !creditor) break;
-        const pay = Math.min(-debtor.balance, creditor.balance);
-        suggestions.push({ from: debtor.name, to: creditor.name, amountPaise: pay });
-        debtor.balance += pay;
-        creditor.balance -= pay;
-      }
-      return suggestions;
+      });
+      return [...net].filter(([, value]) => value !== 0).map(([key, value]) => {
+        const [a, b] = key.split("-").map(Number);
+        return { from: members[value > 0 ? a : b], to: members[value > 0 ? b : a], amountPaise: Math.abs(value) };
+      }).sort((x, y) => find(x.from) - find(y.from) || y.amountPaise - x.amountPaise);
     }
 
     function renderLabelledBalance(element, label, paise) {
@@ -3598,6 +3623,44 @@ button[aria-expanded="true"] .plan-word { display: none; }
       $("tripList").replaceChildren(fragment);
     }
 
+    function renderSuggestionCards(suggestions) {
+      const make = (tag, className, text) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text) node.textContent = text;
+        return node;
+      };
+      const groups = new Map();
+      suggestions.forEach((s) => {
+        if (!groups.has(s.from)) groups.set(s.from, []);
+        groups.get(s.from).push(s);
+      });
+      const sorted = [...groups].sort(([a], [b]) => (b === "You") - (a === "You"));
+      const cards = sorted.map(([from, payments]) => {
+        const card = make("div", "pay-card");
+        const head = make("div", "pay-head");
+        const who = make("div", "pay-who", from);
+        who.append(make("span", "pay-verb", from === "You" ? " pay" : " pays"));
+        const total = payments.reduce((sum, s) => sum + s.amountPaise, 0);
+        head.append(who, make("div", "pay-total", formatPaise(total)));
+        const list = make("div", "pay-list");
+        payments.forEach((s) => {
+          const row = make("div", "pay-row");
+          row.append(make("span", "pay-to", s.to));
+          if (payments.length > 1) row.append(make("span", "pay-amount", formatPaise(s.amountPaise)));
+          const button = make("button", "pay-settle", "Settle");
+          button.type = "button";
+          button.setAttribute("aria-label", `Settle: ${s.from} to ${s.to}, ${formatPaise(s.amountPaise)}`);
+          button.addEventListener("click", () => settleTripSuggestion(s));
+          row.append(button);
+          list.append(row);
+        });
+        card.append(head, list);
+        return card;
+      });
+      $("tripSuggestions").replaceChildren(...cards);
+    }
+
     function renderTripDetail() {
       const trip = getSelectedTrip();
       if (!trip) return;
@@ -3632,39 +3695,13 @@ button[aria-expanded="true"] .plan-word { display: none; }
       });
       $("tripBalances").replaceChildren(balanceFragment);
 
-      const suggestions = computeSuggestedPayments(balances);
+      const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id));
       $("tripSettleAllBtn").classList.toggle("hidden", !suggestions.length);
       setBusy($("tripSettleAllBtn"), false);
       if (!suggestions.length) {
         renderTripMessage("tripSuggestions", "No payments needed.");
       } else {
-        const suggestionFragment = document.createDocumentFragment();
-        suggestions.forEach((suggestion) => {
-          const row = document.createElement("div");
-          row.className = "expense";
-          const left = document.createElement("div");
-          const title = document.createElement("div");
-          title.className = "expense-title";
-          title.textContent = `${suggestion.from} pays ${suggestion.to}`;
-          left.appendChild(title);
-          const right = document.createElement("div");
-          right.className = "expense-right";
-          const amount = document.createElement("div");
-          amount.className = "amount";
-          amount.textContent = formatPaise(suggestion.amountPaise);
-          const actions = document.createElement("div");
-          actions.className = "small-actions";
-          const settleBtn = document.createElement("button");
-          settleBtn.type = "button";
-          settleBtn.className = "secondary";
-          settleBtn.textContent = "Settle";
-          settleBtn.addEventListener("click", () => settleTripSuggestion(suggestion));
-          actions.appendChild(settleBtn);
-          right.append(amount, actions);
-          row.append(left, right);
-          suggestionFragment.appendChild(row);
-        });
-        $("tripSuggestions").replaceChildren(suggestionFragment);
+        renderSuggestionCards(suggestions);
       }
 
       const history = sortTripEntriesNewest(entries);
@@ -3819,11 +3856,11 @@ button[aria-expanded="true"] .plan-word { display: none; }
       const members = tripMembers(trip);
       const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
       const member = balances.find((item) => item.name.toLowerCase() === memberKey);
-      const memberSuggestions = computeSuggestedPayments(balances).filter((suggestion) =>
-        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
-      const suggestion = memberSuggestions[0] || null;
-      const otherMember = (avoidKey) => members.find((member) => member.toLowerCase() !== avoidKey) || "";
       const balance = member ? member.balance : 0;
+      const memberSuggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id)).filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      const suggestion = memberSuggestions.find((s) => (balance > 0 ? s.to : s.from).toLowerCase() === memberKey) || memberSuggestions[0] || null;
+      const otherMember = (avoidKey) => members.find((member) => member.toLowerCase() !== avoidKey) || "";
       let type;
       let payer;
       let receiver;
@@ -3870,12 +3907,9 @@ button[aria-expanded="true"] .plan-word { display: none; }
       if (!trip) return;
       const memberName = findPlanMemberName(trip, name);
       if (!memberName || memberName.toLowerCase() === "you") return;
-      const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
-      const member = balances.find((item) => item.name.toLowerCase() === memberName.toLowerCase());
-      if (!member || member.balance >= 0) return;
       const memberKey = memberName.toLowerCase();
-      const suggestions = computeSuggestedPayments(balances).filter((suggestion) =>
-        suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
+      const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id)).filter((suggestion) =>
+        suggestion.from.toLowerCase() === memberKey);
       if (!suggestions.length) return;
       const parts = suggestions.map((suggestion) => {
         const recipient = suggestion.to.toLowerCase() === "you" ? "me" : suggestion.to;
@@ -3892,7 +3926,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
       if (!memberName) return;
       const memberKey = memberName.toLowerCase();
       const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
-      const suggestions = computeSuggestedPayments(balances).filter((suggestion) =>
+      const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id)).filter((suggestion) =>
         suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
       if (!suggestions.length) return;
       const message = suggestions
@@ -3948,7 +3982,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
       const memberName = member.name;
       const memberKey = memberName.toLowerCase();
       const isYou = memberKey === "you";
-      const suggestions = computeSuggestedPayments(balances);
+      const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id));
       const memberSuggestions = suggestions.filter((suggestion) =>
         suggestion.from.toLowerCase() === memberKey || suggestion.to.toLowerCase() === memberKey);
       const fragment = document.createDocumentFragment();
@@ -3985,7 +4019,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
         settle.addEventListener("click", () => settlePlanMember(memberName));
         headActions.appendChild(settle);
       }
-      if (!isYou && member.balance < 0) {
+      if (!isYou && memberSuggestions.some((suggestion) => suggestion.from.toLowerCase() === memberKey)) {
         const share = document.createElement("button");
         share.type = "button";
         share.className = "secondary";
@@ -4049,7 +4083,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
           {
             const paid = document.createElement("div");
             paid.className = "plan-member-line";
-            paid.textContent = `Paid ${formatPaise(toPaise(entry.amount))}`;
+            paid.textContent = `Bill ${formatPaise(toPaise(entry.amount))}`;
             right.appendChild(paid);
           }
           if (effect.inSplit) {
@@ -4292,7 +4326,7 @@ button[aria-expanded="true"] .plan-word { display: none; }
       const trip = getSelectedTrip();
       if (!user || !trip) return;
       const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
-      const suggestions = computeSuggestedPayments(balances);
+      const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id));
       if (!suggestions.length) return;
       const message = suggestions
         .map((suggestion) => `${suggestion.from} pays ${suggestion.to} ${formatPaise(suggestion.amountPaise)}`)
@@ -4680,19 +4714,11 @@ button[aria-expanded="true"] .plan-word { display: none; }
           setStatus("tripEntryStatus", "Pick two different members.", true);
           return;
         }
-        const balances = computeTripBalances(trip, tripEntriesFor(trip.id));
-        const payerBalance = balances.find((item) => item.name.toLowerCase() === paidBy.toLowerCase());
-        const receiverBalance = balances.find((item) => item.name.toLowerCase() === paidTo.toLowerCase());
-        const payerOwes = Math.max(0, -(payerBalance ? payerBalance.balance : 0));
-        const receiverDue = Math.max(0, receiverBalance ? receiverBalance.balance : 0);
-        if (amountPaise > payerOwes || amountPaise > receiverDue) {
-          if (amountPaise > payerOwes && amountPaise > receiverDue) {
-            overpaymentWarning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}) and more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
-          } else if (amountPaise > payerOwes) {
-            overpaymentWarning = `Amount is more than ${paidBy} owes (${formatPaise(payerOwes)}). Save anyway?`;
-          } else {
-            overpaymentWarning = `Amount is more than ${paidTo} is due (${formatPaise(receiverDue)}). Save anyway?`;
-          }
+        const payment = computeSuggestedPayments(trip, tripEntriesFor(trip.id)).find((suggestion) =>
+          suggestion.from.toLowerCase() === paidBy.toLowerCase() && suggestion.to.toLowerCase() === paidTo.toLowerCase());
+        const owedPaise = payment ? payment.amountPaise : 0;
+        if (amountPaise > owedPaise) {
+          overpaymentWarning = `${paidBy} owes ${paidTo} ${formatPaise(owedPaise)}. Save anyway?`;
         }
         payload = {
           title: type === "got_back" ? "Got back" : "Paid back",
