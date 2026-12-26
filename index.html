@@ -637,8 +637,8 @@
     .sort-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
       stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
     .sort-menu { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0;
-      width: 220px; padding: 6px; display: flex; flex-direction: column; gap: 6px;
-      background: var(--sheet); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
+      width: 200px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+      background: var(--sheet); border: 1px solid var(--rule); border-top: 3px solid var(--accent); box-shadow: 0 16px 40px #0008; }
     .sort-menu .sort-option { width: 100%; min-height: 40px; padding: 8px 10px;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       border: 0; background: transparent; color: var(--muted); text-align: left;
@@ -656,6 +656,18 @@
     .sort-trigger[aria-expanded="true"],
     .sort-trigger[aria-expanded="true"]:hover { border-color: var(--accent);
       background: #3a2418; color: var(--accent-ink); }
+    .filter-trigger { width: 52px; height: 100%; min-height: 44px; padding: 0;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      border: 1px solid var(--rule); border-bottom: 2px solid var(--ink);
+      background: var(--sheet); color: var(--muted); font-weight: 400; }
+    .filter-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+    .filter-trigger:hover { background: var(--sheet); color: var(--muted); }
+    @media (hover: hover) { .filter-trigger:hover { border-color: var(--accent); } }
+    .filter-trigger[aria-expanded="true"],
+    .filter-trigger[aria-expanded="true"]:hover { border-color: var(--accent); background: #3a2418; }
+    .filter-trigger.is-filtered,
+    .filter-trigger[aria-expanded="true"] { color: var(--accent-ink); border-color: var(--accent); }
+    .filter-trigger.is-filtered { background: #3a2418; }
 
     /* Ledger rows */
     .expense,
@@ -1532,12 +1544,23 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
           <div class="people-filters">
             <input id="personSearch" type="search" autocomplete="off" placeholder="Search by name"
               aria-label="Search people" />
-            <select id="personFilter" aria-label="Filter people">
+            <select id="personFilter" class="hidden" aria-label="Filter people">
               <option value="all">All</option>
               <option value="owes">Owes you</option>
               <option value="owe">You owe</option>
               <option value="settled">Settled</option>
             </select>
+            <div id="personFilterControl" class="sort-control">
+              <button id="personFilterToggle" class="filter-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Filter people">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>
+              </button>
+              <div id="personFilterMenu" class="sort-menu hidden" role="menu">
+                <button type="button" class="sort-option selected" data-filter="all" role="menuitemradio" aria-checked="true"><span>All</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                <button type="button" class="sort-option" data-filter="owes" role="menuitemradio" aria-checked="false"><span>Owes you</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                <button type="button" class="sort-option" data-filter="owe" role="menuitemradio" aria-checked="false"><span>You owe</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+                <button type="button" class="sort-option" data-filter="settled" role="menuitemradio" aria-checked="false"><span>Settled</span><svg class="sort-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
+              </div>
+            </div>
           </div>
           <div id="personList">
             <div class="loader" role="status" aria-label="Loading">
@@ -2543,6 +2566,7 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
       selectedPersonKey = null;
       $("personSearch").value = "";
       $("personFilter").value = "all";
+      syncPersonFilter();
       setPeopleSummaryPending();
       const modal = $("personModal");
       if (modal.open) modal.close();
@@ -2942,6 +2966,55 @@ button.is-loading::after { content: ""; position: absolute; inset: 0;
 
     $("personSearch").addEventListener("input", renderPeople);
     $("personFilter").addEventListener("change", renderPeople);
+
+    const personFilterToggle = $("personFilterToggle");
+    const personFilterMenu = $("personFilterMenu");
+    function syncPersonFilter() {
+      const selected = $("personFilter").selectedOptions[0];
+      const label = selected ? selected.textContent.trim() : "All";
+      const labelText = `Filter people: ${label}`;
+      personFilterToggle.setAttribute("aria-label", labelText);
+      personFilterToggle.title = labelText;
+      personFilterToggle.classList.toggle("is-filtered", $("personFilter").value !== "all");
+      personFilterMenu.querySelectorAll("[data-filter]").forEach((item) => {
+        const isSelected = item.dataset.filter === $("personFilter").value;
+        item.classList.toggle("selected", isSelected);
+        item.setAttribute("aria-checked", String(isSelected));
+      });
+    }
+    personFilterToggle.addEventListener("click", () => {
+      const opening = personFilterMenu.classList.contains("hidden");
+      personFilterMenu.classList.toggle("hidden", !opening);
+      personFilterToggle.setAttribute("aria-expanded", String(opening));
+    });
+    personFilterMenu.querySelectorAll("[data-filter]").forEach((option) => {
+      option.addEventListener("click", () => {
+        const nextValue = option.dataset.filter;
+        const changed = nextValue !== $("personFilter").value;
+        personFilterMenu.classList.add("hidden");
+        personFilterToggle.setAttribute("aria-expanded", "false");
+        personFilterToggle.focus();
+        if (changed) {
+          $("personFilter").value = nextValue;
+          syncPersonFilter();
+          $("personFilter").dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest("#personFilterControl")) {
+        personFilterMenu.classList.add("hidden");
+        personFilterToggle.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !personFilterMenu.classList.contains("hidden")) {
+        personFilterMenu.classList.add("hidden");
+        personFilterToggle.setAttribute("aria-expanded", "false");
+        personFilterToggle.focus();
+      }
+    });
+    syncPersonFilter();
 
     async function loadPeople() {
       if (!currentUser) return;
