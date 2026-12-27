@@ -1438,6 +1438,34 @@ body.booting .wrap { visibility: hidden; }
   background: var(--sheet); border: 1px dashed var(--rule); border-left: 2px solid var(--accent);
   padding: 8px 12px; font: 12px/1.4 var(--mono); color: #2dd4bf; }
 #planMemberModal .pm-share-pop div + div { margin-top: 4px; }
+
+.person-item { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--rule); }
+.person-item:last-child { border-bottom: 0; }
+.person-item .plan-balance-row { flex: 1; min-width: 0; border: 0; align-items: center; }
+.person-item .balance-label { font: italic 400 clamp(0.775rem, 0.6403rem + 0.5746vw, 1.1rem) var(--serif); color: var(--muted); }
+#personList .plan-balance-row { padding-top: 19px; padding-bottom: 19px; }
+.person-item .person-more { flex-shrink: 0; width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
+@media (hover: hover) {
+  .person-item:hover { background: #3a2418; }
+  .person-item .plan-balance-row:hover { background: transparent; }
+  .person-item .person-more:hover { background: transparent; color: var(--ink); }
+}
+.pe-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.pe-head h2 { margin: 0; }
+.pe-head button { font-size: 12px; padding: 4px 10px; border-width: 1px; }
+#personEditModal form button[type="submit"] { margin-top: 10px; font-size: 13px; padding: 8px 14px; border-width: 1px; }
+#personRenameBtn { background: var(--accent); border-color: var(--accent); color: #141414; }
+.pe-delete { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.pe-delete h3 { margin: 0; font-size: 16px; color: var(--danger); }
+.pe-delete .trip-hint { margin: 2px 0 8px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  #personEditModal { --pad: 16px; margin: auto 0 0; width: 100%; max-width: none;
+    max-height: 88dvh; border-width: 3px 0 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .person-item { gap: 0; }
+  .person-item .plan-balance-row { padding-right: 0; }
+}
   </style>
 </head>
 
@@ -1954,6 +1982,24 @@ body.booting .wrap { visibility: hidden; }
   </nav>
 
   <dialog id="personModal"></dialog>
+  <dialog id="personEditModal" aria-labelledby="personEditTitle">
+    <div class="pe-head">
+      <h2 id="personEditTitle">Person options</h2>
+      <button type="button" id="personEditClose" class="secondary">Close</button>
+    </div>
+    <form id="personRenameForm">
+      <label for="personEditName">Name</label>
+      <input id="personEditName" maxlength="120" autocomplete="off" required />
+      <button id="personRenameBtn" type="submit">Save name</button>
+    </form>
+    <form id="personDeleteForm" class="pe-delete">
+      <h3>Delete person</h3>
+      <p id="personDeleteHint" class="trip-hint"></p>
+      <input id="personDeleteInput" autocomplete="off" aria-label="Type the name to confirm" />
+      <button id="personDeleteBtn" type="submit" class="danger" disabled>Delete person</button>
+    </form>
+    <p id="personEditStatus" class="status" role="status"></p>
+  </dialog>
   <dialog id="planMemberModal" tabindex="-1"></dialog>
 
   <dialog id="calcModal" tabindex="-1" aria-labelledby="calcTitle">
@@ -2725,6 +2771,7 @@ body.booting .wrap { visibility: hidden; }
     }
 
     function clearPeople() {
+      if ($("personEditModal").open) $("personEditModal").close();
       personTxns = [];
       selectedPersonKey = null;
       $("personSearch").value = "";
@@ -2748,14 +2795,18 @@ body.booting .wrap { visibility: hidden; }
 
     function renderBalance(element, balance) {
       const rounded = Math.round(balance * 100) / 100;
+      const label = document.createElement("span");
+      label.className = "balance-label";
       if (rounded === 0) {
-        element.textContent = "settled";
+        label.textContent = "settled";
+        element.replaceChildren(label);
         return;
       }
+      label.textContent = rounded > 0 ? "owes you" : "you owe";
       const amount = document.createElement("span");
       amount.className = rounded > 0 ? "money-owed" : "money-owe";
       amount.textContent = formatMoney(Math.abs(rounded));
-      element.replaceChildren(rounded > 0 ? "owes you " : "you owe ", amount);
+      element.replaceChildren(label, " ", amount);
     }
 
     function groupPeople() {
@@ -3106,13 +3157,18 @@ body.booting .wrap { visibility: hidden; }
           const balance = document.createElement("div");
           balance.className = "amount";
           renderBalance(balance, group.balance);
-          const chevron = document.createElement("span");
-          chevron.className = "plan-balance-chevron";
-          chevron.setAttribute("aria-hidden", "true");
-          chevron.textContent = "›";
-          right.append(balance, chevron);
+          right.append(balance);
           row.append(left, right);
-          fragment.appendChild(row);
+          const item = document.createElement("div");
+          item.className = "person-item";
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "person-more";
+          more.setAttribute("aria-label", `Options for ${group.name}`);
+          more.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+          more.addEventListener("click", () => openPersonOptions(group.key));
+          item.append(row, more);
+          fragment.appendChild(item);
         });
         $("personList").replaceChildren(fragment);
       }
@@ -3272,6 +3328,110 @@ body.booting .wrap { visibility: hidden; }
         },
       });
     }
+
+    let personEditKey = null;
+    let personEditOldName = "";
+    let personEditBusy = false;
+
+    function personEditRows() {
+      return personTxns.filter((txn) => personKey(txn.person) === personEditKey);
+    }
+
+    function openPersonOptions(key) {
+      const group = groupPeople().get(key);
+      if (!group) return;
+      personEditKey = key;
+      personEditOldName = group.name;
+      $("personDeleteForm").reset();
+      $("personEditName").value = group.name;
+      $("personDeleteHint").textContent =
+        `Removes all ${personEditRows().length} transaction(s). Type ${group.name} to confirm.`;
+      $("personDeleteBtn").disabled = true;
+      setStatus("personEditStatus", "");
+      $("personEditModal").showModal();
+    }
+
+    async function applyPersonChange(button, run, successText) {
+      const user = currentUser;
+      if (!user || personEditBusy) return;
+      const key = personEditKey;
+      const ids = personEditRows().map((txn) => txn.id);
+      personEditBusy = true;
+      setBusy(button, true);
+      let message = "";
+      try {
+        for (let i = 0; i < ids.length; i += 200) {
+          const { error } = await run(ids.slice(i, i + 200), user.id);
+          if (error) { message = error.message; break; }
+        }
+        if (currentUser && currentUser.id === user.id) {
+          if (editingPersonKey === key) {
+            resetPersonForm();
+            setPersonPanelOpen(false);
+          }
+          await loadPeople();
+        }
+      } catch (error) {
+        message = error.message || "Something went wrong.";
+      }
+      personEditBusy = false;
+      setBusy(button, false);
+      if (!currentUser || currentUser.id !== user.id) return;
+      if (message) return setStatus("personEditStatus", message, true);
+      $("personEditModal").close();
+      setStatus("peopleStatus", successText);
+    }
+
+    $("personRenameForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (personEditBusy) return;
+      let name = $("personEditName").value.trim();
+      if (!name) return setStatus("personEditStatus", "Enter a name.", true);
+      if (name === personEditOldName) return $("personEditModal").close();
+      const newKey = personKey(name);
+      const other = newKey !== personEditKey ? groupPeople().get(newKey) : null;
+      if (other) {
+        const ok = await askConfirm({
+          title: "Merge people?",
+          message: `${other.name} already exists. Merge both?`,
+          confirmText: "Merge",
+        });
+        if (!ok) return;
+        name = other.name;
+      }
+      await applyPersonChange($("personRenameBtn"), (ids, uid) =>
+        db.from("person_txns").update({ person: name }).in("id", ids).eq("user_id", uid),
+        "Name updated.");
+    });
+
+    $("personDeleteInput").addEventListener("input", () => {
+      $("personDeleteBtn").disabled =
+        personEditBusy || $("personDeleteInput").value.trim() !== personEditOldName;
+    });
+
+    $("personDeleteForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if ($("personDeleteInput").value.trim() !== personEditOldName) return;
+      await applyPersonChange($("personDeleteBtn"), (ids, uid) =>
+        db.from("person_txns").delete().in("id", ids).eq("user_id", uid),
+        "Person deleted.");
+    });
+
+    function closePersonOptions() {
+      if (!personEditBusy) $("personEditModal").close();
+    }
+    $("personEditClose").addEventListener("click", closePersonOptions);
+    $("personEditModal").addEventListener("cancel", (event) => {
+      if (personEditBusy) event.preventDefault();
+    });
+    $("personEditModal").addEventListener("click", (event) => {
+      const modal = $("personEditModal");
+      if (event.target !== modal) return;
+      const rect = modal.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside) closePersonOptions();
+    });
 
     $("personModal").addEventListener("close", () => {
       selectedPersonKey = null;
