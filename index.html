@@ -1401,6 +1401,16 @@ body.booting .wrap { visibility: hidden; }
   #planMemberModal .pm-row { margin-left: calc(-1 * var(--pad));
     margin-right: calc(-1 * var(--pad)); padding: 16px 12px; }
 }
+
+#planMemberModal .pm-share-btn { border: 0; border-radius: 0; background: transparent;
+  padding: 0; margin: 0; color: var(--muted); font: 12px/1.4 var(--mono);
+  text-decoration: underline dotted; text-underline-offset: 2px; }
+#planMemberModal .pm-share-btn:hover,
+#planMemberModal .pm-share-btn:focus-visible { background: transparent; color: var(--muted); }
+#planMemberModal .pm-share-pop { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px);
+  background: var(--sheet); border: 1px dashed var(--rule); border-left: 2px solid var(--accent);
+  padding: 8px 12px; font: 12px/1.4 var(--mono); color: #2dd4bf; }
+#planMemberModal .pm-share-pop div + div { margin-top: 4px; }
   </style>
 </head>
 
@@ -4162,10 +4172,45 @@ body.booting .wrap { visibility: hidden; }
             right.appendChild(paid);
           }
           if (effect.inSplit) {
-            const share = document.createElement("div");
-            share.className = "plan-member-line";
-            share.textContent = `Share ${formatPaise(effect.sharePaise)}`;
-            right.appendChild(share);
+            if (entry.kind === "expense") {
+              const share = document.createElement("button");
+              share.type = "button";
+              share.className = "plan-member-line pm-share-btn";
+              share.textContent = `Share ${formatPaise(effect.sharePaise)}`;
+              const boxId = `pm-share-${entry.id}`;
+              share.setAttribute("popovertarget", boxId);
+              const box = document.createElement("div");
+              box.id = boxId;
+              box.className = "pm-share-pop";
+              box.setAttribute("popover", "auto");
+              const splitTotal = toPaise(entry.amount);
+              const splitCount = Array.isArray(entry.split_among) ? entry.split_among.length : 0;
+              const calc = document.createElement("div");
+              calc.textContent = `${formatPaise(splitTotal)} ÷ ${splitCount} = ${formatPaise(effect.sharePaise)}`;
+              box.appendChild(calc);
+              if (splitCount && splitTotal % splitCount !== 0) {
+                const leftover = document.createElement("div");
+                leftover.textContent = "Leftover paise are split among the first members.";
+                box.appendChild(leftover);
+              }
+              box.addEventListener("toggle", () => {
+                if (!box.matches(":popover-open")) return;
+                const gap = 8;
+                const rect = share.getBoundingClientRect();
+                const boxWidth = box.offsetWidth;
+                const boxHeight = box.offsetHeight;
+                const left = Math.max(gap, Math.min(rect.right - boxWidth, window.innerWidth - boxWidth - gap));
+                const top = Math.max(gap, rect.top - boxHeight - gap);
+                box.style.left = `${left}px`;
+                box.style.top = `${top}px`;
+              });
+              right.append(share, box);
+            } else {
+              const share = document.createElement("div");
+              share.className = "plan-member-line";
+              share.textContent = `Share ${formatPaise(effect.sharePaise)}`;
+              right.appendChild(share);
+            }
           }
           const net = document.createElement("div");
           const netClass = effect.netPaise > 0 ? "money-owed" : effect.netPaise < 0 ? "money-owe" : "money-settled";
@@ -4208,6 +4253,10 @@ body.booting .wrap { visibility: hidden; }
     $("planMemberModal").addEventListener("close", () => {
       planMemberKey = null;
     });
+
+    $("planMemberModal").addEventListener("scroll", () => {
+      $("planMemberModal").querySelectorAll("[popover]:popover-open").forEach((box) => box.hidePopover());
+    }, { passive: true });
 
     $("planMemberModal").addEventListener("click", (event) => {
       const modal = $("planMemberModal");
