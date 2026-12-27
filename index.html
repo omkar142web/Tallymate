@@ -1444,7 +1444,6 @@ body.booting .wrap { visibility: hidden; }
 .person-item .plan-balance-row { flex: 1; min-width: 0; border: 0; align-items: center; }
 .person-item .balance-label, #tripBalances .balance-label, #tripList .balance-label, #planMemberModal .balance-label { font: italic 400 clamp(0.775rem, 0.6403rem + 0.5746vw, 1.1rem) var(--serif); color: var(--muted); }
 #personList .plan-balance-row { padding-top: 19px; padding-bottom: 19px; }
-#tripList .expense { align-items: center; }
 .person-item .person-more { flex-shrink: 0; width: 36px; height: 36px; padding: 0;
   display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
 @media (hover: hover) {
@@ -1467,6 +1466,37 @@ body.booting .wrap { visibility: hidden; }
   .person-item { gap: 0; }
   .person-item .plan-balance-row { padding-right: 0; }
 }
+
+.plans-head { display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+.plans-head h2 { margin: 0; }
+#tripSummary { color: var(--muted); font-size: 12px; }
+#tripList .plan-card { --state: var(--muted); display: block; width: 100%;
+  margin: 0 0 14px; padding: 0; background: var(--sheet); color: var(--ink);
+  border: 1px solid var(--rule); border-left: 3px solid var(--state);
+  text-align: left; font-weight: 400; }
+#tripList .plan-card:last-child { margin-bottom: 0; }
+#tripList .plan-card.is-owe { --state: var(--danger); }
+#tripList .plan-card.is-get { --state: var(--success); }
+@media (hover: hover) {
+  #tripList .plan-card:hover { background: var(--sheet); color: var(--ink);
+    border-color: var(--state); }
+}
+.plan-top { display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; min-height: 70px; padding: 12px 16px; }
+.plan-name { min-width: 0; font: 700 22px var(--serif); overflow-wrap: anywhere; }
+.is-settled .plan-name { color: var(--muted); }
+.plan-balance { flex-shrink: 0; text-align: right; display: flex;
+  flex-direction: column; gap: 5px; }
+.plan-label { display: block; color: var(--muted); font: italic 400 clamp(0.775rem, 0.6403rem + 0.5746vw, 1.1rem) var(--serif); }
+.plan-amount { display: block; color: var(--state); font: 700 clamp(18.5px, 16.51px + 0.53vw, 23.3px) var(--mono); }
+.plan-foot { position: relative; display: flex; justify-content: space-between;
+  align-items: center; gap: 12px; padding: 10px 16px;
+  border-top: 1px dashed var(--rule); color: var(--muted); font-size: 12px; }
+.plan-foot::after { content: ""; position: absolute; top: -6px; right: -7px;
+  width: 12px; height: 12px; border-radius: 50%; background: var(--paper); }
+.plan-spent { color: var(--ink); font-family: var(--mono); }
+.plan-open { flex-shrink: 0; color: var(--accent-ink); }
   </style>
 </head>
 
@@ -1777,7 +1807,10 @@ body.booting .wrap { visibility: hidden; }
           </section>
 
           <section class="panel">
-            <h2>Your plans</h2>
+            <div class="plans-head">
+              <h2>Your plans</h2>
+              <span id="tripSummary"></span>
+            </div>
             <div id="tripList">
               <div class="loader" role="status" aria-label="Loading">
                 <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -3843,14 +3876,6 @@ body.booting .wrap { visibility: hidden; }
       element.replaceChildren(text, " ", amount);
     }
 
-    function renderTripBalanceInto(element, trip, entries) {
-      const balances = computeTripBalances(trip, entries);
-      const you = balances.find((item) => item.name.toLowerCase() === "you");
-      const balance = you ? you.balance : 0;
-      element.className = "amount";
-      renderLabelledBalance(element, balance > 0 ? "you get" : "you owe", balance);
-    }
-
     function renderPlanBalance(element, name, balance) {
       const isYou = String(name).toLowerCase() === "you";
       const label = balance > 0 ? (isYou ? "you get" : "gets") : (isYou ? "you owe" : "owes");
@@ -3858,37 +3883,59 @@ body.booting .wrap { visibility: hidden; }
     }
 
     function renderTripList() {
+      const summary = $("tripSummary");
       if (!trips.length) {
+        summary.textContent = "";
         renderTripMessage("tripList", "No plans yet.");
         return;
       }
-      const fragment = document.createDocumentFragment();
-      trips.forEach((trip) => {
+      const make = (tag, className, text) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      let owe = 0;
+      let get = 0;
+      const cards = trips.map((trip) => {
         const entries = tripEntriesFor(trip.id);
-        const totalPaise = entries.reduce((sum, entry) => sum + (entry.kind === "expense" ? toPaise(entry.amount) : 0), 0);
-        const members = tripMembers(trip);
-        const row = document.createElement("div");
-        row.className = "expense";
-        const left = document.createElement("div");
-        const nameBtn = document.createElement("button");
-        nameBtn.type = "button";
-        nameBtn.className = "secondary";
-        nameBtn.textContent = trip.name;
-        nameBtn.addEventListener("click", () => openTrip(trip.id));
-        left.appendChild(nameBtn);
-        const meta = document.createElement("div");
-        meta.className = "expense-date";
-        meta.textContent = `${members.length} ${members.length === 1 ? "member" : "members"} · Group spent ${formatPaise(totalPaise)}`;
-        left.appendChild(meta);
-        const right = document.createElement("div");
-        right.className = "expense-right";
-        const balance = document.createElement("div");
-        renderTripBalanceInto(balance, trip, entries);
-        right.appendChild(balance);
-        row.append(left, right);
-        fragment.appendChild(row);
+        const spent = entries.reduce((sum, entry) =>
+          sum + (entry.kind === "expense" ? toPaise(entry.amount) : 0), 0);
+        const count = tripMembers(trip).length;
+        // "You" is always the first member
+        const balance = computeTripBalances(trip, entries)[0].balance;
+        if (balance < 0) owe -= balance;
+        else get += balance;
+
+        const state = balance < 0 ? "is-owe" : balance > 0 ? "is-get" : "is-settled";
+        const label = balance < 0 ? "you owe" : balance > 0 ? "you get" : "settled";
+
+        const card = make("button", `plan-card ${state}`);
+        card.type = "button";
+        card.addEventListener("click", () => openTrip(trip.id));
+
+        const top = make("span", "plan-top");
+        const right = make("span", "plan-balance");
+        right.append(make("span", "plan-label", label),
+          make("span", "plan-amount", formatPaise(Math.abs(balance))));
+        top.append(make("span", "plan-name", trip.name), right);
+
+        const info = make("span", "");
+        info.append(`${count} ${count === 1 ? "member" : "members"} · Group spent `,
+          make("span", "plan-spent", formatPaise(spent)));
+        const foot = make("span", "plan-foot");
+        foot.append(info, make("span", "plan-open", "Open ›"));
+
+        card.append(top, foot);
+        return card;
       });
-      $("tripList").replaceChildren(fragment);
+
+      const parts = [`${trips.length} ${trips.length === 1 ? "plan" : "plans"}`];
+      if (owe) parts.push(`you owe ${formatPaise(owe)}`);
+      if (get) parts.push(`you get ${formatPaise(get)}`);
+      if (!owe && !get) parts.push("all settled");
+      summary.textContent = parts.join(" · ");
+      $("tripList").replaceChildren(...cards);
     }
 
     function renderSuggestionCards(suggestions) {
@@ -4521,7 +4568,7 @@ body.booting .wrap { visibility: hidden; }
       if (!currentUser) return;
       const uid = currentUser.id;
       tripCategories = [];
-      if (selectedTripId === null && !$("tripList").querySelector(".expense")) $("tripList").innerHTML = LOADER;
+      if (selectedTripId === null && !$("tripList").querySelector(".plan-card")) $("tripList").innerHTML = LOADER;
       const [tripsResult, entriesResult] = await Promise.all([
         fetchAllUserRows("trips", "id, name, members, created_at", [["created_at", { ascending: false }], ["id", { ascending: false }]]),
         fetchAllUserRows("trip_entries", "id, trip_id, kind, title, amount, paid_by, split_among, date, category, created_at", [["date", { ascending: false }], ["id", { ascending: false }]])
@@ -4536,6 +4583,7 @@ body.booting .wrap { visibility: hidden; }
         resetTripDetailState(null);
         $("tripDetailView").classList.add("hidden");
         $("tripListView").classList.remove("hidden");
+        $("tripSummary").textContent = "";
         renderTripMessage("tripList", "Couldn't load plans.");
         setStatus("tripsStatus", error.message, true);
         return;
@@ -4592,6 +4640,7 @@ body.booting .wrap { visibility: hidden; }
       setTripEntryPanelOpen(false);
       $("tripMemberChips").replaceChildren();
       $("tripList").replaceChildren();
+      $("tripSummary").textContent = "";
       $("tripBalances").replaceChildren();
       $("tripSuggestions").replaceChildren();
       $("tripHistory").replaceChildren();
