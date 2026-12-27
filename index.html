@@ -1442,7 +1442,7 @@ body.booting .wrap { visibility: hidden; }
 .person-item { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--rule); }
 .person-item:last-child { border-bottom: 0; }
 .person-item .plan-balance-row { flex: 1; min-width: 0; border: 0; align-items: center; }
-.person-item .balance-label { font: italic 400 clamp(0.775rem, 0.6403rem + 0.5746vw, 1.1rem) var(--serif); color: var(--muted); }
+.person-item .balance-label, #tripBalances .balance-label, #tripList .balance-label, #planMemberModal .balance-label { font: italic 400 clamp(0.775rem, 0.6403rem + 0.5746vw, 1.1rem) var(--serif); color: var(--muted); }
 #personList .plan-balance-row { padding-top: 19px; padding-bottom: 19px; }
 .person-item .person-more { flex-shrink: 0; width: 36px; height: 36px; padding: 0;
   display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
@@ -3829,14 +3829,17 @@ body.booting .wrap { visibility: hidden; }
 
     function renderLabelledBalance(element, label, paise) {
       element.classList.remove("money-owed", "money-owe", "money-settled");
+      const text = document.createElement("span");
+      text.className = "balance-label";
+      text.textContent = paise === 0 ? "settled" : label;
       if (paise === 0) {
-        element.textContent = "settled";
+        element.replaceChildren(text);
         return;
       }
       const amount = document.createElement("span");
       amount.className = paise > 0 ? "money-owed" : "money-owe";
       amount.textContent = formatPaise(Math.abs(paise));
-      element.replaceChildren(`${label} `, amount);
+      element.replaceChildren(text, " ", amount);
     }
 
     function renderTripBalanceInto(element, trip, entries) {
