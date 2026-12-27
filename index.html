@@ -1383,6 +1383,24 @@ body.booting .wrap { visibility: hidden; }
 @media (hover: hover) {
   .chip-remove:hover { color: var(--danger); }
 }
+
+.pm-date { display: flex; align-items: center; gap: 10px; margin-top: 16px;
+  color: var(--accent-ink); font-size: 12px; font-weight: 700; }
+.pm-date::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+#planMemberModal .pm-row { align-items: center; gap: 12px; margin-top: 10px;
+  min-height: 116px; padding: 16px 18px; background: var(--sheet);
+  border: 0; border-left: 3px solid var(--accent); }
+#planMemberModal .pm-row.pm-pay { border-left-color: var(--success); }
+
+@media (min-width: 601px) {
+  #planMemberModal { width: min(600px, calc(100% - 24px)); max-height: 88dvh; }
+  #planMemberModal .pm-row { min-height: 104px; padding: 13px 16px; }
+}
+@media (max-width: 600px) {
+  #planMemberModal { max-height: 92dvh; }
+  #planMemberModal .pm-row { margin-left: calc(-1 * var(--pad));
+    margin-right: calc(-1 * var(--pad)); padding: 16px 12px; }
+}
   </style>
 </head>
 
@@ -4103,10 +4121,18 @@ body.booting .wrap { visibility: hidden; }
         empty.textContent = "No transactions yet.";
         fragment.appendChild(empty);
       } else {
+        let lastDate = "";
         history.forEach((entry) => {
+          if (entry.date !== lastDate) {
+            lastDate = entry.date;
+            const day = document.createElement("div");
+            day.className = "pm-date";
+            day.textContent = new Date(entry.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+            fragment.appendChild(day);
+          }
           const effect = planEntryMemberEffect(entry, memberKey);
           const row = document.createElement("div");
-          row.className = "expense";
+          row.className = entry.kind === "settlement" ? "expense pm-row pm-pay" : "expense pm-row";
           const left = document.createElement("div");
           const title = document.createElement("div");
           title.className = "expense-title";
@@ -4119,18 +4145,13 @@ body.booting .wrap { visibility: hidden; }
             ? `${entry.paid_by} paid ${splitNames.join(", ")}`
             : `Paid by ${entry.paid_by}`;
           left.appendChild(note);
-          const date = document.createElement("div");
-          date.className = "expense-date";
-          date.textContent = new Date(entry.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
           const categoryValue = entry.category == null ? "" : String(entry.category).trim();
           if (categoryValue) {
-            date.append(" · ");
-            const category = document.createElement("span");
-            category.className = "expense-category";
+            const category = document.createElement("div");
+            category.className = "expense-date expense-category";
             category.textContent = categoryValue;
-            date.appendChild(category);
+            left.appendChild(category);
           }
-          left.appendChild(date);
 
           const right = document.createElement("div");
           right.className = "expense-right plan-member-entry-right";
