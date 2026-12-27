@@ -119,9 +119,11 @@
       color: #fff;
     }
 
-    button:hover {
-      background: var(--accent);
-      color: var(--ink);
+    @media (hover: hover) {
+      button:hover {
+        background: var(--accent);
+        color: var(--ink);
+      }
     }
 
     button.secondary {
@@ -129,9 +131,11 @@
       color: var(--ink);
     }
 
-    button.secondary:hover {
-      background: var(--ink);
-      color: #fff;
+    @media (hover: hover) {
+      button.secondary:hover {
+        background: var(--ink);
+        color: #fff;
+      }
     }
 
     button.danger {
@@ -140,9 +144,11 @@
       border-color: var(--danger);
     }
 
-    button.danger:hover {
-      background: var(--danger);
-      color: #fff;
+    @media (hover: hover) {
+      button.danger:hover {
+        background: var(--danger);
+        color: #fff;
+      }
     }
 
     button:disabled {
@@ -298,9 +304,14 @@
       font-weight: 700;
     }
 
-    .person-suggest-item:hover,
     .person-suggest-item.active {
       background: #3a2418;
+    }
+
+    @media (hover: hover) {
+      .person-suggest-item:hover {
+        background: #3a2418;
+      }
     }
 
     .person-suggest-name {
@@ -655,23 +666,26 @@
       stroke: var(--accent-ink); stroke-width: 2.6; stroke-linecap: round;
       stroke-linejoin: round; visibility: hidden; }
     .sort-option.selected .sort-check { visibility: visible; }
-    .sort-trigger:hover { background: var(--sheet); color: var(--muted); }
     @media (hover: hover) {
+      .sort-trigger:hover { background: var(--sheet); color: var(--muted); }
       .sort-trigger:hover { color: var(--ink); border-color: var(--accent); transform: translateY(-1px); }
       .sort-menu .sort-option:hover { background: var(--rule); color: var(--ink); }
+      .sort-trigger[aria-expanded="true"]:hover { border-color: var(--accent);
+        background: #3a2418; color: var(--accent-ink); }
     }
-    .sort-trigger[aria-expanded="true"],
-    .sort-trigger[aria-expanded="true"]:hover { border-color: var(--accent);
+    .sort-trigger[aria-expanded="true"] { border-color: var(--accent);
       background: #3a2418; color: var(--accent-ink); }
     .filter-trigger { width: 52px; height: 100%; min-height: 44px; padding: 0;
       display: flex; align-items: center; justify-content: center; gap: 10px;
       border: 1px solid var(--rule); border-bottom: 2px solid var(--ink);
       background: var(--sheet); color: var(--muted); font-weight: 400; }
     .filter-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-    .filter-trigger:hover { background: var(--sheet); color: var(--muted); }
-    @media (hover: hover) { .filter-trigger:hover { border-color: var(--accent); } }
-    .filter-trigger[aria-expanded="true"],
-    .filter-trigger[aria-expanded="true"]:hover { border-color: var(--accent); background: #3a2418; }
+    @media (hover: hover) {
+      .filter-trigger:hover { background: var(--sheet); color: var(--muted); }
+      .filter-trigger:hover { border-color: var(--accent); }
+      .filter-trigger[aria-expanded="true"]:hover { border-color: var(--accent); background: #3a2418; }
+    }
+    .filter-trigger[aria-expanded="true"] { border-color: var(--accent); background: #3a2418; }
     .filter-trigger.is-filtered,
     .filter-trigger[aria-expanded="true"] { color: var(--accent-ink); border-color: var(--accent); }
     .filter-trigger.is-filtered { background: #3a2418; }
@@ -796,9 +810,8 @@
       font-weight: 400;
     }
 
-    .plan-balance-row:hover { background: transparent; color: var(--ink); }
-
     @media (hover: hover) {
+      .plan-balance-row:hover { background: transparent; color: var(--ink); }
       .plan-balance-row:hover {
         background: #3a2418;
         color: var(--ink);
@@ -1015,9 +1028,11 @@
       font-size: 12px;
     }
 
-    .bottom-bar button:hover {
-      background: #333;
-      color: #fff;
+    @media (hover: hover) {
+      .bottom-bar button:hover {
+        background: #333;
+        color: #fff;
+      }
     }
 
     .bottom-bar button[aria-current="page"] {
@@ -1214,8 +1229,13 @@
       color: var(--paper);
     }
 
-    button:hover,
-    button.danger:hover,
+    @media (hover: hover) {
+      button:hover,
+      button.danger:hover {
+        color: #141414;
+      }
+    }
+
     .calc-use,
     .bottom-bar button[aria-current="page"] {
       color: #141414;
@@ -1225,8 +1245,10 @@
       color: var(--ink);
     }
 
-    button.secondary:hover {
-      color: var(--paper);
+    @media (hover: hover) {
+      button.secondary:hover {
+        color: var(--paper);
+      }
     }
 
     .panel.summary {
@@ -1335,7 +1357,10 @@ button[aria-expanded="true"] .plan-word { display: none; }
     min-height: 40px; padding: 8px 10px; background: transparent; color: var(--muted);
     font: 700 12px/1.3 system-ui, sans-serif; cursor: pointer; }
   select option:checked { background: #3a2418; color: var(--ink); }
-  select option:hover, select option:focus-visible { background: var(--rule); color: var(--ink); }
+  select option:focus-visible { background: var(--rule); color: var(--ink); }
+  @media (hover: hover) {
+    select option:hover { background: var(--rule); color: var(--ink); }
+  }
   select option::checkmark { order: 1; width: 14px; height: 14px; flex-shrink: 0;
     content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='%23ff8a55' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
 }
@@ -1379,8 +1404,8 @@ body.booting .wrap { visibility: hidden; }
   .boot-card, .boot-bar::after { animation: none; }
 }
 
-.chip-remove:hover { background: transparent; color: var(--muted); }
 @media (hover: hover) {
+  .chip-remove:hover { background: transparent; color: var(--muted); }
   .chip-remove:hover { color: var(--danger); }
 }
 
@@ -1405,8 +1430,10 @@ body.booting .wrap { visibility: hidden; }
 #planMemberModal .pm-share-btn { border: 0; border-radius: 0; background: transparent;
   padding: 0; margin: 0; color: var(--muted); font: 12px/1.4 var(--mono);
   text-decoration: underline dotted; text-underline-offset: 2px; }
-#planMemberModal .pm-share-btn:hover,
 #planMemberModal .pm-share-btn:focus-visible { background: transparent; color: var(--muted); }
+@media (hover: hover) {
+  #planMemberModal .pm-share-btn:hover { background: transparent; color: var(--muted); }
+}
 #planMemberModal .pm-share-pop { position: fixed; inset: auto; margin: 0; max-width: calc(100vw - 16px);
   background: var(--sheet); border: 1px dashed var(--rule); border-left: 2px solid var(--accent);
   padding: 8px 12px; font: 12px/1.4 var(--mono); color: #2dd4bf; }
