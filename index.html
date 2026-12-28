@@ -3037,8 +3037,27 @@ body.booting .wrap { visibility: hidden; }
       if (!group) return;
       const rounded = Math.round(group.balance * 100) / 100;
       if (rounded <= 0) return;
-      const message = `Hi ${group.name}, a reminder: you owe me ${formatMoney(rounded)}.`;
-      openWhatsAppMessage(message);
+      openWhatsAppMessage(buildPersonReminderMessage(key, group.name));
+    }
+
+    function buildPersonReminderMessage(key, name) {
+      const txns = personTxns.filter((txn) => personKey(txn.person) === key).sort((a, b) =>
+        String(a.date || "").localeCompare(String(b.date || "")) || Number(a.id) - Number(b.id));
+      let balancePaise = 0;
+      let lines = [];
+      txns.forEach((txn) => {
+        const sign = txn.type === "lent" || txn.type === "paid_back" ? 1 : -1;
+        const paise = toPaise(Number(txn.amount) || 0);
+        balancePaise += sign * paise;
+        const note = String(txn.note || "").replace(/\s+/g, " ").trim();
+        const fallback = { lent: "I gave you", borrowed: "You gave me", got_back: "You paid", paid_back: "I paid you" }[txn.type] || "Entry";
+        const when = txn.date ? new Date(txn.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
+        lines.push(`> ${sign > 0 ? "\u2795" : "\u2796"} *${formatPaise(paise)}*\n> ${note || fallback}${when ? " \u00B7 " + when : ""}`);
+        if (balancePaise === 0) lines = [];
+      });
+      const block = [`Hi ${name},`, `*\u{1F539} Pay me ${formatPaise(balancePaise)}*`, ...lines];
+      if (lines.length > 1) block.push(`*= ${formatPaise(balancePaise)}*`);
+      return block.join("\n\n");
     }
 
     function renderPersonDetail(key) {
@@ -4231,11 +4250,51 @@ body.booting .wrap { visibility: hidden; }
       const suggestions = computeSuggestedPayments(trip, tripEntriesFor(trip.id)).filter((suggestion) =>
         suggestion.from.toLowerCase() === memberKey);
       if (!suggestions.length) return;
-      const parts = suggestions.map((suggestion) => {
-        const recipient = suggestion.to.toLowerCase() === "you" ? "me" : suggestion.to;
-        return `please pay ${formatPaise(suggestion.amountPaise)} to ${recipient}`;
+      openWhatsAppMessage(buildPlanReminderMessage(trip, memberName, suggestions));
+    }
+
+    function buildPlanReminderMessage(trip, memberName, suggestions) {
+      const memberKey = memberName.toLowerCase();
+      const nameKey = (value) => String(value || "").trim().toLowerCase();
+      const shortDate = (date) => date ? new Date(date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
+      const entries = tripEntriesFor(trip.id).slice().sort((a, b) =>
+        String(a.date || "").localeCompare(String(b.date || "")) || Number(a.id) - Number(b.id));
+      let totalPaise = 0;
+      const blocks = suggestions.map((suggestion) => {
+        const otherKey = suggestion.to.toLowerCase();
+        const toMe = otherKey === "you";
+        totalPaise += suggestion.amountPaise;
+        const lines = [];
+        entries.forEach((entry) => {
+          const payer = nameKey(entry.paid_by);
+          let sign;
+          let person;
+          if (payer === otherKey) {
+            sign = 1;
+            person = memberKey;
+          } else if (payer === memberKey) {
+            sign = -1;
+            person = otherKey;
+          } else {
+            return;
+          }
+          const share = planEntryMemberEffect(entry, person).sharePaise;
+          if (!share) return;
+          let label;
+          if (entry.kind === "settlement") {
+            label = sign < 0 ? "You paid" : `${toMe ? "I" : suggestion.to} paid you`;
+          } else {
+            label = String(entry.title || "Expense").replace(/\s+/g, " ").trim();
+            if (sign < 0) label += ` (${toMe ? "my" : suggestion.to + "'s"} share)`;
+          }
+          const when = shortDate(entry.date);
+          lines.push(`> ${sign > 0 ? "\u2795" : "\u2796"} *${formatPaise(share)}*\n> ${label}${when ? " \u00B7 " + when : ""}`);
+        });
+        const block = [`*\u{1F539} Pay ${toMe ? "me" : suggestion.to} ${formatPaise(suggestion.amountPaise)}*`, ...lines];
+        if (lines.length > 1) block.push(`*= ${formatPaise(suggestion.amountPaise)}*`);
+        return block.join("\n\n");
       });
-      openWhatsAppMessage(`Hi ${memberName}, for ${trip.name}: ${parts.join("; ")}`);
+      return [`Hi ${memberName},\n_${trip.name}_`, ...blocks, `*\u{1F4DC} Total to pay: ${formatPaise(totalPaise)}*`].join("\n\n");
     }
 
     async function settlePlanMember(name) {
