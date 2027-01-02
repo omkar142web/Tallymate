@@ -3099,6 +3099,41 @@ body.booting .wrap { visibility: hidden; }
       });
     }
 
+    async function settlePersonEntry(key, txn) {
+      const user = currentUser;
+      if (!user) return;
+      const group = groupPeople().get(key);
+      if (!group) return;
+      if (txn.type !== "lent" && txn.type !== "borrowed") return;
+      const amount = Number(txn.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const type = txn.type === "lent" ? "got_back" : "paid_back";
+      const entryNote = String(txn.note || "").trim();
+      const note = `Settled: ${entryNote || PERSON_TYPE_LABELS[txn.type] || txn.type}`.slice(0, 500);
+      await askConfirm({
+        title: "Settle this entry?",
+        message: `Settle ${formatMoney(amount)} with ${group.name}?`,
+        confirmText: "Settle",
+        onConfirm: async () => {
+          if (!currentUser || currentUser.id !== user.id) return "";
+          setStatus("personModalStatus", "Settling entry…");
+          const { error } = await db.from("person_txns").insert({
+            user_id: user.id,
+            person: txn.person,
+            type,
+            amount,
+            date: new Date().toLocaleDateString("en-CA"),
+            note,
+          });
+          if (!currentUser || currentUser.id !== user.id) return "";
+          if (error) return error.message;
+          setStatus("peopleStatus", "Settled entry.");
+          await loadPeople();
+          return "";
+        },
+      });
+    }
+
     function openWhatsAppMessage(message) {
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank", "noopener");
     }
@@ -3234,6 +3269,25 @@ body.booting .wrap { visibility: hidden; }
         del.textContent = "Delete";
         del.addEventListener("click", () => deletePersonTxn(txn.id));
         actions.append(edit, del);
+        const balancePaise = group ? toPaise(group.balance) : 0;
+        const entryPaise = toPaise(txn.amount);
+        const canSettleEntry = entryPaise > 0 && (
+          (txn.type === "lent" && balancePaise >= entryPaise) ||
+          (txn.type === "borrowed" && balancePaise <= -entryPaise)
+        );
+        if (canSettleEntry) {
+          const settleEntry = document.createElement("button");
+          settleEntry.type = "button";
+          settleEntry.className = "secondary";
+          settleEntry.setAttribute("aria-label", "Settle this entry");
+          settleEntry.title = "Settle this entry";
+          settleEntry.style.display = "inline-flex";
+          settleEntry.style.alignItems = "center";
+          settleEntry.style.justifyContent = "center";
+          settleEntry.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
+          settleEntry.addEventListener("click", () => settlePersonEntry(key, txn));
+          actions.appendChild(settleEntry);
+        }
         right.append(amount, actions);
         row.append(left, right);
         fragment.appendChild(row);
