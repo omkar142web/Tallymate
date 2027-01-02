@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#121110">
   <title>My Expenses</title>
   <style>
     :root {
@@ -1504,6 +1505,8 @@ body.booting .wrap { visibility: hidden; }
   width: 12px; height: 12px; border-radius: 50%; background: var(--paper); }
 .plan-spent { color: var(--ink); font-family: var(--mono); }
 .plan-open { flex-shrink: 0; color: var(--accent-ink); }
+#installBtn { flex: 0 0 auto; min-height: 36px; padding: 4px 12px; }
+@media (max-width: 600px) { #installBtn { min-height: 34px; padding: 4px 9px; font-size: 13px; } }
   </style>
 </head>
 
@@ -1519,6 +1522,7 @@ body.booting .wrap { visibility: hidden; }
         <h1>My Expenses</h1>
         <div class="sub">Track spending, lending and shared plans.</div>
       </div>
+      <button id="installBtn" type="button" class="secondary hidden">Install</button>
       <button id="logoutBtn" class="secondary hidden"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="btn-label">Log out</span></button>
     </header>
 
@@ -5466,6 +5470,54 @@ body.booting .wrap { visibility: hidden; }
       if (!session && currentUser) showLoggedOut();
     });
   </script>
+<script>
+(() => {
+  const icon = (size, scale) => {
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const g = c.getContext("2d"), w = size * scale, a = (size - w) / 2;
+    g.fillStyle = "#121110"; g.fillRect(0, 0, size, size);
+    g.fillStyle = "#ff5c14"; g.fillRect(a + w * .09, a + w * .09, w * .91, w * .91);
+    g.fillStyle = "#f2efe6"; g.fillRect(a, a, w * .91, w * .91);
+    g.fillStyle = "#1c1b19"; g.fillRect(a + w * .035, a + w * .035, w * .84, w * .84);
+    g.fillStyle = "#f2efe6"; g.font = `700 ${w * .6}px system-ui, sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText("\u20B9", a + w * .455, a + w * .48);
+    return c.toDataURL("image/png");
+  };
+  const link = (rel, href) => document.head.append(Object.assign(document.createElement("link"), { rel, href }));
+  const page = location.href.split(/[?#]/)[0];
+  const entry = (size, scale, purpose) => ({ src: icon(size, scale), sizes: `${size}x${size}`, type: "image/png", purpose });
+  link("manifest", "data:application/manifest+json," + encodeURIComponent(JSON.stringify({
+    id: page, start_url: page, scope: new URL("./", page).href,
+    name: "My Expenses", short_name: "Expenses", display: "standalone",
+    background_color: "#121110", theme_color: "#121110",
+    icons: [entry(192, .74, "any"), entry(512, .74, "any"), entry(512, .56, "maskable")]
+  })));
+  link("icon", icon(192, .74));
+  link("apple-touch-icon", icon(180, .74));
+
+  const button = document.getElementById("installBtn");
+  let prompt = null;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    prompt = event;
+    button.classList.remove("hidden");
+  });
+  button.addEventListener("click", async () => {
+    if (!prompt) return;
+    const current = prompt;
+    prompt = null;
+    button.classList.add("hidden");
+    await current.prompt();
+  });
+  window.addEventListener("appinstalled", () => button.classList.add("hidden"));
+
+  // Remove the old service worker, if it was deployed
+  navigator.serviceWorker?.getRegistration().then((r) => {
+    if (r?.active?.scriptURL === new URL("sw.js", page).href) r.unregister();
+  });
+})();
+</script>
 </body>
 
 </html>
