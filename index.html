@@ -275,6 +275,8 @@
       background: var(--sheet);
       border: 2px solid var(--ink);
       box-shadow: 5px 5px 0 var(--ink);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     .category-suggest {
@@ -2682,9 +2684,26 @@ body.booting .wrap { visibility: hidden; }
       return [...DEFAULT_CATEGORIES, ...own];
     }
 
+    function placeSuggest(input, list) {
+      if (list.classList.contains("hidden")) return;
+      const vv = window.visualViewport;
+      const top = vv ? vv.offsetTop : 0;
+      const bottom = top + (vv ? vv.height : window.innerHeight);
+      const rect = input.getBoundingClientRect();
+      const limit = Math.min(bottom, $("bottomBar").getBoundingClientRect().top);
+      const below = limit - rect.bottom - 12;
+      const above = rect.top - top - 12;
+      const up = below < Math.min(list.scrollHeight, 230) && above > below;
+      list.style.top = up ? "auto" : "";
+      list.style.bottom = up ? `${input.parentElement.offsetHeight - input.offsetTop + 4}px` : "";
+      list.style.maxHeight = `${Math.max(96, Math.min(230, up ? above : below))}px`;
+    }
+
     function setupCategorySuggest(inputId, listId) {
       const input = $(inputId);
       const list = $(listId);
+      const touch = matchMedia("(pointer: coarse)").matches;
+      input.enterKeyHint = "done";
       let items = [];
       let index = -1;
 
@@ -2709,7 +2728,8 @@ body.booting .wrap { visibility: hidden; }
       function select(name) {
         input.value = name;
         hide();
-        focusNextField();
+        if (touch) input.blur();
+        else focusNextField();
       }
 
       function updateHighlight() {
@@ -2735,12 +2755,7 @@ body.booting .wrap { visibility: hidden; }
         if (!rows.length) return;
 
         if (lowerQuery) {
-          if (exactIndex >= 0) {
-            index = exactIndex;
-          } else {
-            const prefixIndex = options.findIndex((name) => name.toLowerCase().startsWith(lowerQuery));
-            index = prefixIndex >= 0 ? prefixIndex : rows.length - 1;
-          }
+          index = exactIndex >= 0 ? exactIndex : rows.length - 1;
         }
 
         const fragment = document.createDocumentFragment();
@@ -2757,8 +2772,16 @@ body.booting .wrap { visibility: hidden; }
           items.push({ name: row.name, element: item });
           fragment.appendChild(item);
         });
+        if (touch) {
+          const note = document.createElement("div");
+          note.className = "trip-hint";
+          note.style.cssText = "margin:0;padding:8px 12px;border-bottom:1px solid var(--rule)";
+          note.textContent = "Tap one, or type a new name and press Enter.";
+          fragment.prepend(note);
+        }
         list.replaceChildren(fragment);
         list.classList.remove("hidden");
+        placeSuggest(input, list);
         updateHighlight();
       }
 
@@ -2788,6 +2811,7 @@ body.booting .wrap { visibility: hidden; }
           event.preventDefault();
           select(items[index].name);
         }
+        if (event.key === "Enter" && touch) { event.preventDefault(); input.blur(); }
       });
 
       return { hide };
@@ -2799,6 +2823,11 @@ body.booting .wrap { visibility: hidden; }
     $("expenseForm").addEventListener("reset", expenseCategorySuggest.hide);
     $("personForm").addEventListener("reset", personCategorySuggest.hide);
     $("tripEntryForm").addEventListener("reset", tripCategorySuggest.hide);
+    const replaceSuggests = () => [["category", "categorySuggest"], ["personCategory", "personCategorySuggest"], ["tripEntryCategory", "tripEntryCategorySuggest"], ["personName", "personSuggest"]]
+      .forEach(([input, list]) => placeSuggest($(input), $(list)));
+    window.visualViewport?.addEventListener("resize", replaceSuggests);
+    window.visualViewport?.addEventListener("scroll", replaceSuggests);
+    window.addEventListener("scroll", replaceSuggests, { passive: true });
 
     function personKey(name) {
       return String(name || "").trim().toLowerCase();
@@ -2950,6 +2979,7 @@ body.booting .wrap { visibility: hidden; }
       list.replaceChildren(fragment);
       updatePersonSuggestHighlight();
       list.classList.remove("hidden");
+      placeSuggest($("personName"), list);
     }
 
     $("personSuggest").addEventListener("mousedown", (e) => e.preventDefault());
