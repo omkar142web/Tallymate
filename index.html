@@ -3224,6 +3224,22 @@ body.booting .wrap { visibility: hidden; }
       status.setAttribute("role", "status");
       fragment.appendChild(status);
 
+      let bal = 0, open = [];
+      [...txns].sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.id) - Number(b.id))
+        .forEach((t) => {
+          bal += (t.type === "lent" || t.type === "paid_back" ? 1 : -1) * toPaise(t.amount);
+          open.push(t);
+          if (bal === 0) open = [];
+        });
+      const unsettled = new Set(open.filter((t) => t.type === "lent" || t.type === "borrowed"));
+      open.forEach((p) => {
+        const from = p.type === "got_back" ? "lent" : p.type === "paid_back" ? "borrowed" : null;
+        if (!from || !String(p.note || "").startsWith("Settled: ")) return;
+        const match = [...unsettled].find((t) => t.type === from && toPaise(t.amount) === toPaise(p.amount) &&
+          p.note === `Settled: ${String(t.note || "").trim() || PERSON_TYPE_LABELS[t.type]}`.slice(0, 500));
+        if (match) unsettled.delete(match);
+      });
+
       txns.forEach((txn) => {
         const row = document.createElement("div");
         row.className = "expense";
@@ -3269,12 +3285,7 @@ body.booting .wrap { visibility: hidden; }
         del.textContent = "Delete";
         del.addEventListener("click", () => deletePersonTxn(txn.id));
         actions.append(edit, del);
-        const balancePaise = group ? toPaise(group.balance) : 0;
-        const entryPaise = toPaise(txn.amount);
-        const canSettleEntry = entryPaise > 0 && (
-          (txn.type === "lent" && balancePaise >= entryPaise) ||
-          (txn.type === "borrowed" && balancePaise <= -entryPaise)
-        );
+        const canSettleEntry = unsettled.has(txn);
         if (canSettleEntry) {
           const settleEntry = document.createElement("button");
           settleEntry.type = "button";
